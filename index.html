@@ -358,9 +358,9 @@ function tourUI(m,L,start){
      <div class="bt"><button class="btn primary big" id="tgo">▶ Започни урока</button>${progress['tour:'+L.id]?'<button class="btn ghost big" id="tskip">Направо към задачата</button>':''}</div></div></div>`;
     $('#tgo').onclick=()=>{start();tz.innerHTML='';$('#simtop').textContent='Урок – следвайте жълтата рамка:';setTimeout(()=>startTour(L.tour,current.api,fin),300)};
     const sk=$('#tskip');if(sk)sk.onclick=()=>taskMode(false)};
-  const fin=okd=>{if(!okd)return intro();progress['tour:'+L.id]=true;store.set('progress',progress);taskMode(true)};
+  const fin=okd=>{if(!okd)return intro();progress['tour:'+L.id]=true;store.set('progress',progress);start();taskMode(true)};
   const taskMode=fresh=>{main.classList.remove('tourmode');
-    tz.innerHTML=fresh?`<div class="tdone"><h2>✓ Браво! Урокът е завършен.</h2>Сега опитайте <b>сами</b>. Вижте задачата вляво и я изпълнете. Ако се объркате, натиснете „Покажи ми пак“.</div>`:'';
+    tz.innerHTML=fresh?`<div class="tdone"><h2>✓ Браво! Урокът е завършен.</h2>Сега опитайте <b>сами</b> – упражнението започва отначало. Вижте задачата вляво и я изпълнете. Ако се объркате, натиснете „Покажи ми пак“.</div>`:'';
     $('#simtop').textContent='Упражнение – работете тук:';
     if(!$('#tagain')){const b=el('<button class="btn ghost" id="tagain">▶ Покажи ми пак</button>');b.onclick=()=>{start();intro();$('#tgo').click()};$('.taskcol .actions').appendChild(b)}
     scrollTo({top:0,behavior:'smooth'})};
@@ -389,6 +389,10 @@ const WIN_CSS=`
 .startm .apps button{border:0;background:none;border-radius:6px;padding:8px 2px;cursor:pointer;font-size:11px;color:#222}
 .startm .apps button:hover{background:rgba(0,0,0,.06)}
 .startm .apps svg{width:32px;height:32px;display:block;margin:0 auto 4px}
+.startm .pwr{border:0;background:none;font-size:18px;cursor:pointer;border-radius:6px;padding:2px 8px}.startm .pwr:hover{background:rgba(0,0,0,.08)}
+.startm .pmenu{position:absolute;right:12px;bottom:46px;background:#fff;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.3);padding:6px;display:grid}
+.startm .pmenu button{border:0;background:none;text-align:left;padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px}.startm .pmenu button:hover{background:#eef3fb}
+.pov{position:absolute;inset:0;background:#0b1a2b;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px;z-index:60;cursor:pointer}
 .startm .foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #ddd;margin-top:12px;padding-top:10px;font-size:13px}
 .wwin{position:absolute;background:#fff;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.4);display:flex;flex-direction:column;overflow:hidden;z-index:10}
 .wwin.max{left:0!important;top:0!important;right:0!important;bottom:48px!important;width:auto!important;height:auto!important;border-radius:0}
@@ -512,13 +516,23 @@ function winSim(host,cfg){
   function toggleStart(){
     const old=$('.startm',desk);if(old){old.remove();return}
     st.startOpened=true;
-    const m=el(`<div class="startm"><input placeholder="Въведете тук, за да търсите"><h6>Закачени</h6><div class="apps"></div><div class="foot"><span>Курсист</span><span title="Захранване">⏻</span></div></div>`);
+    const m=el(`<div class="startm" style="position:absolute"><input placeholder="Въведете тук, за да търсите"><h6>Закачени</h6><div class="apps"></div><div class="foot"><span>Курсист</span><button class="pwr" title="Захранване">⏻</button></div></div>`);
+    $('.pwr',m).onclick=e=>{e.stopPropagation();const o=$('.pmenu',m);if(o){o.remove();return}const pm=el('<div class="pmenu"><button data-p="lock">🔒 Заключване</button><button data-p="sleep">☾ Режим на заспиване</button><button data-p="shutdown">⏻ Изключване</button><button data-p="restart">⟳ Рестартиране</button></div>');m.appendChild(pm);
+      $$('button',pm).forEach(b=>b.onclick=()=>power(b.dataset.p))};
     const apps=$('.apps',m);
     const fill=q=>{apps.innerHTML='';Object.entries(APPS).filter(([k,a])=>!q||a.name.toLowerCase().includes(q.toLowerCase())).forEach(([k,a])=>{const b=el(`<button data-app="${k}">${a.icon}${a.name}</button>`);b.onclick=()=>{m.remove();launch(k,k==='explorer'?['Документи']:null)};apps.appendChild(b)})};
     fill('');$('input',m).oninput=e=>fill(e.target.value);
     desk.appendChild(m);
   }
   desk.addEventListener('pointerdown',e=>{const m=$('.startm',desk);if(m&&!m.contains(e.target)&&!tb.contains(e.target))m.remove()});
+  function power(k){
+    const m=$('.startm',desk);if(m)m.remove();st.power=k;st.powerLog=(st.powerLog||[]).concat(k);
+    const txt={lock:'Заключено. Натиснете, за да влезете.',sleep:'Компютърът „спи“. Натиснете, за да го събудите.',shutdown:'Изключване…',restart:'Рестартиране…'}[k];
+    const ov=el(`<div class="pov">${txt}</div>`);desk.appendChild(ov);
+    if(k==='shutdown'){st.wins=[];setTimeout(()=>{ov.innerHTML='<div>Компютърът е изключен.</div><button class="btn primary" style="margin-top:14px">⏻ Включи</button>';$('button',ov).onclick=()=>{ov.remove();drawWins()}},1200)}
+    else if(k==='restart'){st.wins=[];setTimeout(()=>{ov.textContent='Windows се стартира…';setTimeout(()=>{ov.remove();drawWins()},900)},900)}
+    else ov.onclick=()=>ov.remove();
+  }
   function launch(app,path){
     st.launched[app]=true;
     const narrow=desk.clientWidth<640;
@@ -737,6 +751,13 @@ addModule({id:'win',name:'Windows и File Explorer',sub:'Работен плот
   pc:['Отворете <b>Документи</b>.','Щракнете в полето <b>Търсене</b> и напишете <b>протокол</b>.','Отворете файла с датата 12.11.'],
   sim:h=>winSim(h,{fs:{'Документи':{'2025':{'Протокол_05.06.docx':0,'Отчет.xlsx':0},'2026':{'Ноември':{'Срещи':{'Протокол_12.11.docx':0,'Покана.docx':0}},'Октомври':{'Протокол_20.10.docx':0}}}},open:[{app:'explorer',path:['Документи']}]}),
   check:s=>{const e=[];if(!s.opened.some(p=>p.endsWith('Протокол_12.11.docx')))e.push('Файлът „Протокол_12.11.docx“ още не е отворен.');if(!s.flags.searched)e.push('Опитайте да го намерите с полето „Търсене“.');return e}},
+
+ {id:'win10',title:'Изключване и рестартиране на компютъра',plan:'Б2 1.1 – Работа с Windows',
+  theory:`<ul><li>Компютърът се изключва от <b>Старт → ⏻ Захранване → Изключване</b>, а не с копчето на кутията.</li><li>Преди това <b>запишете</b> документите и затворете програмите.</li><li><b>Рестартиране</b> – изключва и веднага включва отново. Помага, когато нещо „забие“.</li><li><b>Заключване</b> – когато ставате от бюрото за малко: никой не вижда работата ви.</li><li>Копчето на кутията се държи дълго само ако компютърът изобщо не реагира.</li></ul>`,
+  goal:`<p><b>Изключете</b> компютъра правилно, след това го <b>включете</b> отново и го <b>заключете</b>.</p>`,
+  pc:['Натиснете <b>Старт</b>.','Долу вдясно натиснете <b>⏻</b>.','Изберете <b>Изключване</b> (или <b>Рестартиране</b>, <b>Заключване</b>).'],
+  sim:h=>winSim(h,{}),
+  check:s=>{const l=s.powerLog||[],e=[];W(e,l.includes('shutdown'),'Компютърът не е изключен (Старт → ⏻ → Изключване).');W(e,l.includes('shutdown')&&l.lastIndexOf('lock')>l.indexOf('shutdown'),'След включването заключете компютъра (Старт → ⏻ → Заключване).');return e}},
  ]});
 
 /* ===== Модул: Word ===== */
@@ -764,6 +785,24 @@ document.head.appendChild(Object.assign(document.createElement('style'),{textCon
 .wrec th{background:#f1f5fb}
 .wstat{font-size:12px;color:#555;background:#f3f3f3;border-top:1px solid #ddd;padding:3px 10px}
 @media(max-width:600px){.wpw{padding:8px}.wed{padding:18px 14px;font-size:15px}.whf{padding:6px 14px}}
+.wpage.para .wed div:after,.wpage.para .wed li:after{content:'¶';color:#7aa7d6;margin-left:2px}
+.sdlg{position:absolute;inset:0;background:rgba(0,0,0,.35);z-index:50;display:flex;align-items:center;justify-content:center;padding:10px}
+.sdlg .box{background:#fff;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.35);width:min(560px,100%);font-size:14px;overflow:hidden}
+.sdlg .hd{background:#f3f3f3;padding:10px 14px;font-weight:600;border-bottom:1px solid #ddd}
+.sdlg .bd{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:12px 14px}
+.sdlg .fl{display:flex;flex-direction:column;gap:2px}
+.sdlg .fl button{border:0;background:none;text-align:left;padding:7px 8px;border-radius:6px;cursor:pointer;display:flex;gap:6px;align-items:center;font-size:13px}
+.sdlg .fl button svg{width:18px;height:18px}
+.sdlg .fl button.on{background:#cce4f7}
+.sdlg label{display:block;font-size:13px;font-weight:600;margin:6px 0 3px}
+.sdlg input,.sdlg select{font:inherit;width:100%;padding:7px 9px;border:1px solid #aaa;border-radius:6px}
+.sdlg .ft{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;border-top:1px solid #eee}
+.sdlg .ft button{border:1px solid #bbb;border-radius:6px;padding:8px 16px;cursor:pointer;background:#fff;font:inherit}
+.sdlg .ft .pri{background:#0067c0;color:#fff;border-color:#0067c0}
+.sdlg .err{color:#c0392b;font-size:12px;margin-top:4px}
+.sdlg .pp{border:1px solid #ccc;background:#fff;margin:6px auto 0;box-shadow:0 1px 4px rgba(0,0,0,.2);display:flex;flex-direction:column;gap:4px;padding:8px}
+.sdlg .pp i{display:block;height:4px;background:#ddd}
+@media(max-width:560px){.sdlg .bd{grid-template-columns:1fr}.sdlg .fl{flex-direction:row;overflow-x:auto}}
 .env{max-width:560px;margin:0 auto;aspect-ratio:22/11;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.2);position:relative;font:14px/1.4 "Times New Roman",serif}
 .env .from{position:absolute;left:5%;top:8%;white-space:pre-line;font-size:12px}
 .env .to{position:absolute;left:45%;top:48%;white-space:pre-line}
@@ -851,7 +890,9 @@ function wordSim(host,cfg){
     const rec=$('.wrec',pw);
     rec.innerHTML=`<div style="padding:4px 8px;font-weight:600">Списък с получатели (източник на данни)</div><table><tr>${cfg.fields.map(f=>`<th>${f}</th>`).join('')}</tr>${cfg.records.map(r=>`<tr>${cfg.fields.map(f=>`<td>${esc(r[f])}</td>`).join('')}</tr>`).join('')}</table>`;
   }
-  const tabs=[{name:'Файл',tools:[]},{name:'Начало',tools:home},{name:'Вмъкване',tools:ins},{name:'Оформление',tools:lay}];
+  const file=T.has('file')?[{id:'saveas',html:'💾 Запиши като',title:'Запиши като',run:()=>saveDialog(app,st,{name:(cfg.fname||'Документ1.docx').replace(/\.\w+$/,''),types:[['docx','Документ на Word (*.docx)'],['pdf','PDF (*.pdf)']]})},{id:'print',html:'🖶 Печат',title:'Печат (Ctrl+P)',run:()=>printDialog(app,st)}]:[];
+  if(T.has('para'))home.push('|',{id:'para',html:'<b style="font-size:18px">¶</b>',title:'Покажи всички знаци',run:()=>{st.para=!st.para;st.page.classList.toggle('para',st.para)},active:()=>st.para});
+  const tabs=[{name:'Файл',tools:file},{name:'Начало',tools:home},{name:'Вмъкване',tools:ins},{name:'Оформление',tools:lay}];
   if(T.has('merge'))tabs.push({name:'Пощенски списъци',tools:mail});
   tabs.push({name:'Преглед',tools:[]});
   const rb=ribbon(app,'#2b579a',tabs,cfg.fname||'Документ1.docx',1);
@@ -901,6 +942,15 @@ function W(errs,cond,msg){if(!cond)errs.push(msg)}
 addModule({id:'word',name:'Word',sub:'Текстообработка и документи',letter:'W',color:'#2b579a',
  intro:'Създаване и оформяне на писма, заявления, протоколи, таблици, визитки и пликове.',
  lessons:[
+ {id:'word12',title:'Писане и поправяне на текст',plan:'Б2 2.1 – Правила при въвеждане на текст, непечатаеми символи · А3 1.3.5',
+  theory:`<ul><li>Щракнете в бялата страница – там мига <b>курсорът</b> (вертикална черта). Буквите се появяват там.</li><li><b>Главна буква</b>: задръжте <kbd>Shift</kbd> и натиснете буквата.</li><li>Между думите – <b>само един</b> интервал. След запетая и точка – интервал.</li><li><kbd>Enter</kbd> – нов ред (нов абзац). <kbd>Backspace</kbd> – изтрива буквата <b>преди</b> курсора, <kbd>Delete</kbd> – <b>след</b> него.</li><li>Бутонът <b>¶</b> показва скритите знаци – къде сте натиснали Enter.</li></ul>`,
+  goal:`<p>Напишете писмото точно така, на 4 реда:</p><div class="paper" style="font-size:15px">Уважаема госпожо Петрова,<br>Каним Ви на среща на 15 декември от 10 ч.<br>С уважение,<br>Мария</div>`,
+  pc:['Щракнете в бялата страница.','Пишете; за главна буква задръжте <kbd>Shift</kbd>.','<kbd>Enter</kbd> за нов ред, <kbd>Backspace</kbd> за поправка.'],
+  sim:h=>wordSim(h,{tools:['b','para'],fname:'Писмо.docx',doc:'<div><br></div>'}),
+  check:s=>{const want=['Уважаема госпожо Петрова,','Каним Ви на среща на 15 декември от 10 ч.','С уважение,','Мария'];const raw=wText(s.ed);const got=raw.split('\n').map(x=>x.trim()).filter(Boolean);const e=[];
+    if(/ {2,}/.test(raw))e.push('Има два интервала един до друг – между думите трябва да има само един.');
+    want.forEach((w,i)=>{if(got[i]!==w)e.push(`Ред ${i+1} трябва да е: „${w}“${got[i]?` (сега е: „${esc(got[i])}“)`:''}.`)});
+    if(got.length>4)e.push('Има повече от 4 реда.');return e}},
  {id:'word1',title:'Въвеждане и форматиране на текст',plan:'Б2 2.1 · А3 1.3.5',
   theory:`<ul><li>Текстът се пише непрекъснато – Word сам минава на нов ред. <kbd>Enter</kbd> се натиска само за нов абзац.</li><li>Преди форматиране текстът се <b>маркира</b>: двойно щракване – дума, тройно – абзац.</li><li><b>B</b> удебелен, <i>I</i> курсив, <u>U</u> подчертан.</li><li>Размерът на шрифта се мери в точки: основен текст 12, заглавия 14–16.</li><li>В официалните документи шрифтът е един и същ (напр. Times New Roman).</li></ul>`,
   goal:`<p>Оформете заявлението:</p><ul><li>думата <b>ЗАЯВЛЕНИЕ</b> – удебелена, размер <b>16</b>;</li><li>името <b>Мария Иванова Петрова</b> – курсив;</li><li>думата <b>служебна бележка</b> – подчертана.</li></ul>`,
@@ -992,7 +1042,44 @@ addModule({id:'word',name:'Word',sub:'Текстообработка и доку
     W(e,to.length>=3,'Адресът на получателя трябва да е на 3 реда.');W(e,/Община Рудозем/i.test(to[0]||''),'Първият ред на получателя трябва да е „Община Рудозем“.');W(e,/^4960\s+Рудозем/.test(to[to.length-1]||''),'Последният ред на получателя трябва да е „4960 Рудозем“ (кодът е преди града).');
     W(e,fr.length>=3&&/Младежи/i.test(fr[0]),'Подателят трябва да започва с „Младежи за развитие и вдъхновение“ и да е на 3 реда.');W(e,/^4964\s+Чепинци/.test(fr[fr.length-1]||''),'Последният ред на подателя трябва да е „4964 Чепинци“.');
     if(!e.length&&(s.to!==$('#to',s.box).value||s.fr!==$('#fr',s.box).value))e.push('Променили сте адреса след добавянето – натиснете пак „Добави към документа“.');return e}},
+
+ {id:'word13',title:'Запазване на документ',plan:'Б2 1.1 – Файлова система · А3 1.3.2 – Именуване и съхранение',
+  theory:`<ul><li>Докато пишете, документът е само в паметта. Ако токът спре, работата се губи – затова <b>записвайте</b>.</li><li><b>Файл → Запиши като</b>: избирате <b>папка</b>, пишете <b>име</b> и <b>тип</b>.</li><li>Тип <b>Документ на Word (.docx)</b> – за поправяне по-късно. Тип <b>PDF</b> – за изпращане и печат; не се поправя лесно.</li><li>Бързо записване: <kbd>Ctrl</kbd>+<kbd>S</kbd>.</li></ul>`,
+  goal:`<ul><li>Запишете документа в папка <b>Документи</b> с име <b>Покана за среща</b>, тип <b>Документ на Word</b>.</li><li>Запишете го още веднъж като <b>PDF</b> на <b>Работен плот</b> със същото име.</li></ul>`,
+  pc:['<b>Файл</b> → <b>Запиши като</b> → изберете папката.','Напишете името и изберете типа.','Натиснете <b>Запиши</b>.'],
+  sim:h=>wordSim(h,{tools:['b','file'],fname:'Документ1.docx',doc:`<div style="text-align:center"><b>ПОКАНА</b></div><div><br></div><div>Каним Ви на среща на 15 декември от 10 ч. в читалището в с. Чепинци.</div>`}),
+  check:s=>{const sv=s.saves||[],e=[],n=x=>x.name.trim().toLowerCase()==='покана за среща';W(e,sv.some(x=>n(x)&&x.folder==='Документи'&&x.type==='docx'),'Няма запис „Покана за среща“ като Документ на Word в папка Документи.');W(e,sv.some(x=>n(x)&&x.folder==='Работен плот'&&x.type==='pdf'),'Няма запис „Покана за среща“ като PDF на Работен плот.');return e}},
+ {id:'word14',title:'Печат на документ',plan:'Б2 2.2 – Отпечатване на документа',
+  theory:`<ul><li><b>Файл → Печат</b> (<kbd>Ctrl</kbd>+<kbd>P</kbd>) отваря прозореца за печат.</li><li>Изберете <b>принтера</b>, броя <b>копия</b> и кои <b>страници</b>.</li><li>Вляво е прегледът – вижте го, преди да натиснете „Печат“, за да не хабите хартия.</li><li><b>Microsoft Print to PDF</b> не печата на хартия, а прави PDF файл.</li></ul>`,
+  goal:`<p>Отпечатайте <b>3 копия</b> само на <b>текущата страница</b> на принтера <b>Офис принтер</b>.</p>`,
+  pc:['<b>Файл</b> → <b>Печат</b>.','Изберете принтера, напишете броя копия, изберете страниците.','Натиснете <b>Печат</b>.'],
+  sim:h=>wordSim(h,{tools:['b','file'],fname:'Покана.docx',doc:`<div style="text-align:center"><b>ПОКАНА</b></div><div><br></div><div>Каним Ви на среща на 15 декември от 10 ч. в читалището в с. Чепинци.</div>`}),
+  check:s=>{const p=s.printed;if(!p)return['Още не сте отпечатали.'];const e=[];W(e,p.printer==='Офис принтер','Принтерът трябва да е „Офис принтер“.');W(e,p.copies===3,'Копията трябва да са 3.');W(e,p.pages==='cur','Изберете „Само текущата страница“.');return e}},
  ]});
+
+/* ----- Общи прозорци „Запиши като“ и „Печат“ (Word, Excel, PowerPoint) ----- */
+const SFOLD=['Документи','Работен плот','Изтегляния','OneDrive'];
+function saveDialog(app,st,o){
+  let folder='Документи';
+  const d=el(`<div class="sdlg"><div class="box"><div class="hd">Запиши като</div><div class="bd"><div class="fl">${SFOLD.map(f=>`<button data-f="${f}" class="${f===folder?'on':''}">${f==='OneDrive'?WICON.cloud:WICON.dir}${f}</button>`).join('')}</div>
+   <div><div class="small">Папка: <b id="sf">${folder}</b></div><label>Име на файла:</label><input id="sn" value="${esc(o.name)}"><label>Запиши като тип:</label><select id="stp">${o.types.map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select><div class="err" id="se"></div></div></div>
+   <div class="ft"><button id="scx">Отказ</button><button class="pri" id="sok">Запиши</button></div></div></div>`);
+  app.appendChild(d);
+  $$('.fl button',d).forEach(b=>b.onclick=()=>{folder=b.dataset.f;$$('.fl button',d).forEach(x=>x.classList.toggle('on',x===b));$('#sf',d).textContent=folder});
+  $('#scx',d).onclick=()=>d.remove();
+  $('#sok',d).onclick=()=>{const n=$('#sn',d).value.trim();if(!n){$('#se',d).textContent='Напишете име на файла.';return}if(BAD.test(n)){$('#se',d).textContent='Името не може да съдържа \\ / : * ? " < > |';return}
+    const t=$('#stp',d).value;st.saved={folder,name:n.replace(/\.\w+$/,''),type:t};(st.saves=st.saves||[]).push(st.saved);d.remove();const fn=$('.rtabs .fname',app);if(fn)fn.textContent=st.saved.name+'.'+t;toast(`Записано: ${folder} › ${st.saved.name}.${t}`)};
+}
+function printDialog(app,st){
+  const d=el(`<div class="sdlg"><div class="box"><div class="hd">Печат</div><div class="bd"><div><div class="pp" id="ppv" style="width:90px;height:124px"><b style="font-size:9px">Преглед</b><i></i><i></i><i style="width:70%"></i><i></i><i style="width:50%"></i></div></div>
+   <div><label>Принтер:</label><select id="ppr"><option>Офис принтер</option><option>Microsoft Print to PDF</option></select><label>Копия:</label><input id="pcp" type="number" min="1" max="50" value="1"><label>Страници:</label><select id="ppg"><option value="all">Всички страници</option><option value="cur">Само текущата страница</option></select><label>Ориентация:</label><select id="por"><option value="portrait">Книжна</option><option value="landscape">Албумна</option></select><div class="err" id="pe"></div></div></div>
+   <div class="ft"><button id="pcx">Отказ</button><button class="pri" id="pok">🖶 Печат</button></div></div></div>`);
+  app.appendChild(d);
+  $('#por',d).onchange=e=>{const l=e.target.value==='landscape';Object.assign($('#ppv',d).style,{width:l?'124px':'90px',height:l?'90px':'124px'})};
+  $('#pcx',d).onclick=()=>d.remove();
+  $('#pok',d).onclick=()=>{const c=+$('#pcp',d).value;if(!(c>=1&&c<=50)){$('#pe',d).textContent='Броят копия трябва да е от 1 до 50.';return}
+    st.printed={printer:$('#ppr',d).value,copies:c,pages:$('#ppg',d).value,orient:$('#por',d).value};d.remove();toast(`Изпратено за печат: ${c} ${c===1?'копие':'копия'}.`)};
+}
 
 /* ===== Модул: Excel ===== */
 document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`
@@ -1398,6 +1485,18 @@ addModule({id:'excel',name:'Excel',sub:'Електронни таблици и �
   pc:['<b>Оформление на страницата</b> → <b>Ориентация</b> → <b>Албумна</b>.','<b>Файл</b> → <b>Печат</b> (<kbd>Ctrl</kbd>+<kbd>P</kbd>) – вдясно е прегледът.'],
   sim:h=>xlSim(h,{data:[['№','Име','Населено място','Телефон','Ден 1','Ден 2'],[1,'Айше Мехмед','Чепинци','0888 111 222','да','да'],[2,'Борис Илиев','Рудозем','0877 333 444','да','не'],[3,'Даниела Пеева','Елховец','0899 555 666','да','да'],[4,'Стоян Колев','Рудозем','0886 777 888','не','да']],fname:'Присъствие.xlsx',w:[30,120,110,100,50,50],cols:6,rows:8,tools:['print'],fmt:{A1:{b:true},B1:{b:true},C1:{b:true},D1:{b:true},E1:{b:true},F1:{b:true}}}),
   check:s=>{const e=[];W(e,s.orient==='landscape','Ориентацията не е Албумна.');W(e,s.previewedOrient==='landscape','Отворете предпечатния преглед (Печат), след като смените ориентацията.');return e}},
+ {id:'excel10',title:'Проценти',plan:'Б2 2.9, 2.10 – Формули, процентен формат · А2 10 – Статистика',
+  theory:`<ul><li>Процент = част ÷ цяло. Присъствие 18 от 20 дни = 18/20 = 0,9 = <b>90%</b>.</li><li>Във формулата делението е <b>/</b>: <b>=B2/C2</b>.</li><li>Excel показва 0,9. За да стане 90%, изберете формат <b>Процент</b>.</li><li>Копирайте формулата надолу за всички хора.</li></ul>`,
+  goal:`<p>В колона <b>D</b> пресметнете процента присъствие: в D2 формула <b>=B2/C2</b>, копирайте я до <b>D6</b> и сложете формат <b>Процент</b> на D2:D6.</p>`,
+  pc:['Щракнете D2, напишете <b>=B2/C2</b>, <kbd>Enter</kbd>.','Маркирайте D2:D6 → <b>Попълни</b> (или плъзнете квадратчето).','С маркирани D2:D6: <b>Начало</b> → <b>%</b>.'],
+  sim:h=>xlSim(h,{data:[['Име','Присъствал (дни)','Общо дни','Присъствие'],['Айше',18,20],['Борис',15,20],['Даниела',20,20],['Стоян',12,20],['Мария',19,20]],fname:'Присъствие.xlsx',w:[100,130,90,100],cols:5,rows:9,fmt:{A1:{b:true},B1:{b:true},C1:{b:true},D1:{b:true}}}),
+  check:s=>{const e=[],B={2:18,3:15,4:20,5:12,6:19};for(const r in B){if(!isF(s,'D'+r)||!near(s.val('D'+r),B[r]/20))e.push(`D${r} трябва да е формула B${r}/C${r}.`)}if(!e.length)W(e,[2,3,4,5,6].every(r=>s.cell('D'+r).f==='pct'),'Сложете формат Процент на D2:D6.');return e}},
+ {id:'excel11',title:'Броене: COUNT и COUNTA',plan:'Б2 2.10 – Вградени функции · А3 1.3.6',
+  theory:`<ul><li><b>=COUNTA(A2:A8)</b> брои <b>всички попълнени</b> клетки (с текст или числа).</li><li><b>=COUNT(C2:C8)</b> брои само клетките с <b>числа</b>.</li><li>Празните клетки не се броят.</li><li>Пример: колко курсисти има, колко имат оценка, колко са дали телефон.</li></ul>`,
+  goal:`<ul><li><b>B9</b> – брой курсисти (COUNTA на имената A2:A8);</li><li><b>B10</b> – колко имат оценка (COUNT на C2:C8);</li><li><b>B11</b> – колко са дали телефон (COUNTA на B2:B8);</li><li><b>B12</b> – средна оценка (AVERAGE на C2:C8).</li></ul>`,
+  pc:['Щракнете B9 и напишете <b>=COUNTA(A2:A8)</b>, <kbd>Enter</kbd>.','Продължете с другите клетки.'],
+  sim:h=>xlSim(h,{data:[['Име','Телефон','Оценка'],['Айше','0888 111 222',5],['Борис','',4],['Даниела','0899 555 666',''],['Стоян','',6],['Мария','0877 123 456',5],['Георги','',''],['Елена','0886 777 888',3],['Брой курсисти:'],['С оценка:'],['С телефон:'],['Средна оценка:']],fname:'Курсисти.xlsx',w:[120,120,70],cols:4,rows:13,fmt:{A1:{b:true},B1:{b:true},C1:{b:true},A9:{b:true},A10:{b:true},A11:{b:true},A12:{b:true}}}),
+  check:s=>{const e=[];[['B9','COUNTA',7],['B10','COUNT',5],['B11','COUNTA',4],['B12','AVERAGE',4.6]].forEach(([k,f,v])=>{const r=s.raw(k).toUpperCase().replace(/\s/g,'');if(!r.startsWith('='))e.push(`В ${k} няма формула.`);else if(!new RegExp('^='+f+'\\(').test(r))e.push(`В ${k} използвайте ${f}.`);else if(!near(s.val(k),v))e.push(`${k} дава грешен резултат – проверете областта.`)});return e}},
  ]});
 
 /* ===== Модул: PowerPoint ===== */
@@ -1472,6 +1571,9 @@ function pptSim(host,cfg){
     {id:'lay',html:'Оформление ▾',title:'Оформление на слайда',run:b=>menu(b,'Оформление',LAY,k=>{S().layout=k;draw()})},'|',
     {id:'b',html:'<span class="t">B</span>',title:'Удебелен',run:()=>exec('bold')},{id:'i',html:'<span class="t" style="font-style:italic">I</span>',title:'Курсив',run:()=>exec('italic')},{id:'u',html:'<span class="t" style="text-decoration:underline">U</span>',title:'Подчертан',run:()=>exec('underline')},'|',
     {id:'fill',html:'<span class="psw" style="background:linear-gradient(135deg,#4472c4,#ffc000)"></span> Запълване ▾',title:'Запълване на фигура',run:b=>{const sh=selShape();if(!sh){toast('Първо изберете фигура на слайда.');return}menu(b,'Запълване на фигура',PCOLORS.map(c=>[c,`<span class="psw" style="background:${c}"></span>`]),c=>{sh.fill=c;draw()},5)}},
+    {id:'up',html:'↑',title:'Премести слайда нагоре',run:()=>{const i=st.cur;if(i>0){[st.slides[i-1],st.slides[i]]=[st.slides[i],st.slides[i-1]];st.cur--;draw()}}},
+    {id:'down',html:'↓',title:'Премести слайда надолу',run:()=>{const i=st.cur;if(i<st.slides.length-1){[st.slides[i+1],st.slides[i]]=[st.slides[i],st.slides[i+1]];st.cur++;draw()}}},
+    {id:'dup',html:'⧉ Дублирай',title:'Дублирай слайда',run:()=>{st.slides.splice(st.cur+1,0,JSON.parse(JSON.stringify(S())));st.cur++;st.sel=null;draw();toast('Слайдът е дублиран.')}},
     {id:'del',html:'✕ Изтрий',title:'Изтриване на избрания обект или слайд',run:()=>{const sh=selShape();if(sh){S().shapes=S().shapes.filter(x=>x!==sh);st.sel=null;draw()}else if(st.slides.length>1){st.slides.splice(st.cur,1);st.cur=Math.max(0,st.cur-1);draw();toast('Слайдът е изтрит.')}}}];
   const ins=[
     {id:'shape',html:'<svg viewBox="0 0 20 20"><rect x="2" y="9" width="8" height="8" fill="#4472c4"/><circle cx="13" cy="7" r="5" fill="#ed7d31"/></svg> Фигури ▾',title:'Фигури',run:b=>menu(b,'Фигури',Object.keys(PSHAPES).map(k=>[k,`<span style="display:inline-block;width:40px;height:24px">${PSHAPES[k].replace(/F/g,'#4472c4')}</span><br><small>${PSHN[k]}</small>`]),k=>addShape({type:k}),3)},
@@ -1482,7 +1584,7 @@ function pptSim(host,cfg){
   trans.push('|',{id:'trall',html:'⧉ Приложи за всички',title:'Приложи този преход към всички слайдове',run:()=>{const t=S().trans;st.slides.forEach(s=>s.trans=t);draw();toast('Преходът „'+TRN[t]+'“ е приложен за всички слайдове.')}});
   const anim=Object.entries(ANN).map(([k,n])=>({id:'an-'+k,html:n,title:'Анимация: '+n,run:()=>{if(!st.sel){toast('Първо щракнете обекта (заглавие, текст или фигура).');return}S().anim[st.sel]=k;draw();toast(k==='none'?'Анимацията е премахната.':'Анимация „'+n+'“ е добавена.')},active:()=>st.sel&&(S().anim[st.sel]||'none')===k}));
   const show=[{id:'start',html:'▶ От началото',title:'Прожекция от началото (F5)',run:()=>slideShow(0)},{id:'startc',html:'▷ От текущия слайд',title:'От текущия слайд (Shift+F5)',run:()=>slideShow(st.cur)}];
-  const rb=ribbon(app,'#c43e1c',[{name:'Файл',tools:[]},{name:'Начало',tools:home},{name:'Вмъкване',tools:ins},{name:'Дизайн',tools:design},{name:'Преходи',tools:trans},{name:'Анимации',tools:anim},{name:'Прожекция',tools:show}],cfg.fname||'Презентация1.pptx',1);
+  const rb=ribbon(app,'#c43e1c',[{name:'Файл',tools:[{id:'saveas',html:'💾 Запиши като',title:'Запиши като',run:()=>saveDialog(app,st,{name:(cfg.fname||'Презентация1.pptx').replace(/\.\w+$/,''),types:[['pptx','Презентация на PowerPoint (*.pptx)'],['pdf','PDF (*.pdf)']]})},{id:'print',html:'🖶 Печат',title:'Печат',run:()=>printDialog(app,st)}]},{name:'Начало',tools:home},{name:'Вмъкване',tools:ins},{name:'Дизайн',tools:design},{name:'Преходи',tools:trans},{name:'Анимации',tools:anim},{name:'Прожекция',tools:show}],cfg.fname||'Презентация1.pptx',1);
   const pw=el('<div class="pw"><div class="pthumbs"></div><div class="pmain"><div class="stage"></div><div class="pnotes" contenteditable="true"></div><div class="small" style="margin-top:4px" id="pinfo"></div></div></div>');
   app.appendChild(pw);
   const thumbs=$('.pthumbs',pw),stage=$('.stage',pw),notes=$('.pnotes',pw);
@@ -1617,6 +1719,18 @@ addModule({id:'ppt',name:'PowerPoint',sub:'Презентации',letter:'P',co
   pc:['<b>Прожекция</b> → <b>От началото</b> или <kbd>F5</kbd>.','Щраквайте, докато стигнете края. <kbd>Esc</kbd> – изход.'],
   sim:h=>{const d=DECK();d.forEach(s=>s.trans='fade');d[1].anim={title:'fade',body:'fly'};return pptSim(h,{fname:'Нашата фирма.pptx',slides:d,theme:'ion'})},
   check:s=>s.showDone?[]:[s.showStarted?'Прожекцията не е изгледана до края (или не е пусната от началото).':'Прожекцията още не е пусната.']},
+ {id:'ppt9',title:'Подреждане, копиране и изтриване на слайдове',plan:'Б2 2.12 – Вмъкване на слайд · А3 1.3.7',
+  theory:`<ul><li>Слайдовете се виждат вляво като малки картинки. Изберете слайд с щракване.</li><li><b>Премести нагоре / надолу</b> сменя мястото му. (В PowerPoint може и с влачене.)</li><li><b>Дублирай</b> прави копие – удобно, когато новият слайд прилича на стария.</li><li><b>Изтрий</b> маха избрания слайд (или клавиш <kbd>Delete</kbd>).</li></ul>`,
+  goal:`<p>Подредете презентацията така: <b>1. Нашата фирма · 2. Нашите услуги · 3. Контакти · 4. Благодаря за вниманието!</b></p><ul><li>изтрийте слайда <b>Чернова</b>;</li><li>преместете <b>Нашите услуги</b> преди <b>Контакти</b>;</li><li>дублирайте <b>Контакти</b> и сменете заглавието на копието на <b>Благодаря за вниманието!</b></li></ul>`,
+  pc:['Щракнете слайда вляво.','<b>Начало</b> → <b>Изтрий</b> / <b>↑</b> / <b>↓</b> / <b>Дублирай</b>.','В PowerPoint: десен бутон върху слайда → <b>Изтрий слайда</b> / <b>Дублирай слайда</b>; местене – с влачене.'],
+  sim:h=>pptSim(h,{fname:'Нашата фирма.pptx',slides:[DECK()[0],DECK()[2],pSlide({layout:'content',title:'Чернова',body:'<ul><li>да се изтрие</li></ul>'}),DECK()[1]]}),
+  check:s=>{const t=s.slides.map(x=>pTxt(x.title)),want=['Нашата фирма','Нашите услуги','Контакти','Благодаря за вниманието!'],e=[];W(e,!t.includes('Чернова'),'Слайдът „Чернова“ още е в презентацията.');W(e,t.join('|')===want.join('|'),'Редът трябва да е: '+want.join(' · ')+'. Сега е: '+t.join(' · '));return e}},
+ {id:'ppt10',title:'Запазване на презентация и PDF',plan:'А3 1.3.7 – Създаване на презентации · А3 1.3.2',
+  theory:`<ul><li><b>Файл → Запиши като</b>: папка, име и тип.</li><li><b>Презентация на PowerPoint (.pptx)</b> – за поправяне и прожекция.</li><li><b>PDF</b> – за изпращане по имейл; отваря се на всеки компютър и телефон, но без анимации.</li></ul>`,
+  goal:`<ul><li>Запишете презентацията в <b>Документи</b> с име <b>Нашата фирма</b> като <b>Презентация на PowerPoint</b>.</li><li>Запишете я и като <b>PDF</b> в <b>OneDrive</b> със същото име.</li></ul>`,
+  pc:['<b>Файл</b> → <b>Запиши като</b>.','Изберете папката, напишете името, изберете типа.','<b>Запиши</b>.'],
+  sim:h=>pptSim(h,{fname:'Презентация1.pptx',slides:DECK()}),
+  check:s=>{const sv=s.saves||[],e=[],n=x=>x.name.trim().toLowerCase()==='нашата фирма';W(e,sv.some(x=>n(x)&&x.folder==='Документи'&&x.type==='pptx'),'Няма запис „Нашата фирма“ като Презентация на PowerPoint в Документи.');W(e,sv.some(x=>n(x)&&x.folder==='OneDrive'&&x.type==='pdf'),'Няма запис „Нашата фирма“ като PDF в OneDrive.');return e}},
  ]});
 
 /* ===== Модул: Интернет, е-услуги и комуникация ===== */
@@ -1908,6 +2022,32 @@ function cloudSim(host){
   draw();return st;
 }
 
+/* --- Онлайн пазаруване --- */
+const SHOP=[{id:'paper',n:'Хартия А4, 500 листа',p:6.9},{id:'toner',n:'Тонер за принтер',p:34},{id:'fold',n:'Папки с ластик, 10 бр.',p:4.5},{id:'pens',n:'Химикалки, 20 бр.',p:3.2}];
+function shopSim(host){
+  const st={cart:{},order:null};
+  const B=browser(host,'https://uchebno-magazinche.example');
+  const tot=()=>SHOP.reduce((a,x)=>a+(st.cart[x.id]||0)*x.p,0),cnt=()=>Object.values(st.cart).reduce((a,b)=>a+b,0);
+  function list(){B.back=null;B.go('https://uchebno-magazinche.example',`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:18px">Учебно магазинче – канцеларски материали</b><button class="fbtn" id="cart">🛒 Количка (${cnt()})</button></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px">${SHOP.map(x=>`<div style="border:1px solid #ddd;border-radius:10px;padding:10px"><b>${x.n}</b><div style="font-size:18px;margin:6px 0">${xfmtNum(x.p,'n2')} €</div><button class="fbtn" data-add="${x.id}">Добави в количката</button></div>`).join('')}</div>
+    <p class="small" style="margin-top:12px">Търговец: Учебно магазинче ЕООД · ЕИК 000000000 · тел. 0300 0 00 00 · Право на отказ: 14 дни</p>`);
+    $$('[data-add]',B.page).forEach(b=>b.onclick=()=>{st.cart[b.dataset.add]=(st.cart[b.dataset.add]||0)+1;toast('Добавено в количката.');list()});$('#cart',B.page).onclick=cart}
+  function cart(){B.back=list;B.go('https://uchebno-magazinche.example/kolichka',`<h3 style="margin-top:0">Количка</h3>${cnt()?`<table class="small" style="font-size:15px;width:100%">${SHOP.filter(x=>st.cart[x.id]).map(x=>`<tr><td>${x.n}</td><td style="white-space:nowrap"><button class="fbtn sec" data-m="${x.id}">−</button> <b>${st.cart[x.id]}</b> <button class="fbtn sec" data-p="${x.id}">+</button></td><td style="text-align:right">${xfmtNum(st.cart[x.id]*x.p,'n2')} €</td></tr>`).join('')}</table><p style="font-size:17px">Общо: <b>${xfmtNum(tot(),'n2')} €</b></p><button class="fbtn" id="co">Към поръчката</button>`:'<p>Количката е празна.</p>'} <button class="fbtn sec" id="bk">← Продължи пазаруването</button>`);
+    $$('[data-m]',B.page).forEach(b=>b.onclick=()=>{st.cart[b.dataset.m]--;if(!st.cart[b.dataset.m])delete st.cart[b.dataset.m];cart()});$$('[data-p]',B.page).forEach(b=>b.onclick=()=>{st.cart[b.dataset.p]++;cart()});$('#bk',B.page).onclick=list;const co=$('#co',B.page);if(co)co.onclick=checkout}
+  function checkout(){B.back=cart;B.go('https://uchebno-magazinche.example/poruchka',`<form class="frm" novalidate><h4>Данни за доставка</h4>
+    <div data-k="name"><label>Име и фамилия *</label><input type="text" name="name"></div><div data-k="phone"><label>Телефон *</label><input type="tel" name="phone"></div>
+    <div data-k="del"><label>Доставка *</label><label class="opt"><input type="radio" name="del" value="office"> До офис на куриер</label><label class="opt"><input type="radio" name="del" value="addr"> До адрес</label></div>
+    <div data-k="town"><label>Населено място *</label><input type="text" name="town"></div>
+    <div data-k="pay"><label>Плащане *</label><label class="opt"><input type="radio" name="pay" value="cod"> Наложен платеж (плащате на куриера)</label><label class="opt"><input type="radio" name="pay" value="card"> С карта</label></div>
+    <div data-k="terms"><label class="opt"><input type="checkbox" name="terms"> Приемам общите условия *</label></div>
+    <div><button class="fbtn">Поръчай – ${xfmtNum(tot(),'n2')} €</button></div></form>`);
+    const f=$('form',B.page);f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));d.terms=!!f.terms.checked;const E={};
+      if(d.name.trim().split(/\s+/).length<2)E.name='Въведете име и фамилия.';if(!/^(\+359|0)\d{8,9}$/.test((d.phone||'').replace(/\s/g,'')))E.phone='Невалиден телефон.';if(!d.del)E.del='Изберете доставка.';if((d.town||'').trim().length<3)E.town='Въведете населено място.';if(!d.pay)E.pay='Изберете плащане.';if(!d.terms)E.terms='Трябва да приемете условията.';
+      $$('[data-k]',f).forEach(x=>{x.classList.toggle('bad',!!E[x.dataset.k]);const o=$('.err',x);if(o)o.remove();if(E[x.dataset.k])x.appendChild(el(`<div class="err">${E[x.dataset.k]}</div>`))});
+      if(Object.keys(E).length)return;st.order={...d,cart:{...st.cart},total:tot()};B.back=null;B.go('https://uchebno-magazinche.example/gotovo',`<div class="okbox"><b>Поръчката е приета.</b><br>Номер: <b>УМ-${Math.floor(10000+Math.random()*89999)}</b><br>Сума: ${xfmtNum(st.order.total,'n2')} €</div>`)}}
+  list();return st;
+}
+
 addModule({id:'net',name:'Интернет и е-услуги',sub:'Търсене, формуляри, е-банкиране, имейл, срещи, облак',letter:'@',color:'#6a4fb3',
  intro:'Работа в интернет: търсене и проверка на източници, електронни услуги и плащания, имейл, онлайн срещи и облак.',
  lessons:[
@@ -1956,6 +2096,12 @@ addModule({id:'net',name:'Интернет и е-услуги',sub:'Търсен
   pc:['Отворете drive.google.com или onedrive.com → <b>Нов</b> → <b>Качване на файл</b>.','Десен бутон върху файла → <b>Споделяне</b> → имейл и права → <b>Изпращане</b>.'],
   sim:h=>cloudSim(h),
   check:s=>{const e=[];W(e,s.uploaded,'Не сте качили „Заявление.docx“ (бутон „Качи“).');const a=(s.shares['График на курса.xlsx']||[]).find(x=>x.email.toLowerCase()==='maria.petrova@example.com');W(e,a&&a.perm==='view','„График на курса.xlsx“ не е споделен с maria.petrova@example.com само за преглед.');const b=(s.shares['Протокол_12.11.docx']||[]).find(x=>x.email.toLowerCase()==='elena.dimova@example.com');W(e,b&&b.perm==='edit','„Протокол_12.11.docx“ не е споделен с elena.dimova@example.com с право да редактира.');return e}},
+ {id:'net7',title:'Онлайн пазаруване',plan:'Б2 1.3 – Онлайн пазаруване, електронни услуги',
+  theory:`<ul><li>Изберете стоката → <b>Добави в количката</b> → <b>Количка</b> → <b>Към поръчката</b>.</li><li>В количката проверете бройките и сумата; с <b>+</b> и <b>−</b> ги променяте.</li><li><b>Наложен платеж</b> – плащате на куриера, когато получите пратката.</li><li>Сигурен магазин: адрес с <b>https</b>, име и ЕИК на фирмата, телефон, условия за връщане.</li><li>Имате право да откажете покупката в <b>14 дни</b>.</li></ul>`,
+  goal:`<p>Поръчайте <b>2 пакета хартия А4</b> и <b>1 пакет папки</b> (нищо друго):</p><ul><li>име <b>Мария Петрова</b>, тел. <b>0888 123 456</b></li><li>доставка <b>до офис на куриер</b> в <b>Рудозем</b></li><li>плащане <b>наложен платеж</b>.</li></ul>`,
+  pc:['Натиснете <b>Добави в количката</b> при стоката.','Отворете <b>🛒 Количка</b> и проверете бройките.','<b>Към поръчката</b> → попълнете → <b>Поръчай</b>.'],
+  sim:h=>shopSim(h),
+  check:s=>{const o=s.order;if(!o)return['Поръчката още не е направена.'];const e=[],c=o.cart;W(e,c.paper===2&&c.fold===1&&!c.toner&&!c.pens,'В поръчката трябва да има точно 2 пакета хартия и 1 пакет папки.');W(e,/мария петрова/i.test(o.name),'Името трябва да е Мария Петрова.');W(e,o.phone.replace(/\s/g,'')==='0888123456','Телефонът трябва да е 0888 123 456.');W(e,o.del==='office'&&/рудозем/i.test(o.town),'Доставката трябва да е до офис на куриер в Рудозем.');W(e,o.pay==='cod','Плащането трябва да е наложен платеж.');if(e.length)e.push('Натиснете „Отначало“ и поръчайте отново.');return e}},
  ]});
 
 /* ===== Модул: Бизнес програми и регистри ===== */
@@ -2063,6 +2209,35 @@ function registrySim(host){
   list();return st;
 }
 
+/* --- Изходяща поща --- */
+function outRegistrySim(host){
+  const _t=new Date(),today=`${String(_t.getDate()).padStart(2,'0')}.${String(_t.getMonth()+1).padStart(2,'0')}.${_t.getFullYear()}`;
+  const st={rows:[{no:210,date:'28.11.2026',kind:'Писмо',to:'Община Примерово',about:'Списък на курсистите',pages:2,by:'Директор'}],next:211};
+  const app=el(`<div class="ba"><div class="ah"><b>Деловодна система · Изходяща поща</b><span class="small" style="color:#cfd8dc">учебна програма</span></div><div class="bd"></div></div>`);host.appendChild(app);const bd=$('.bd',app);
+  function list(){
+    bd.innerHTML=`<div class="small" style="margin-bottom:6px">Документи за изпращане (подписани, на бюрото ви):</div>
+    <div class="paper"><b>СЛУЖЕБНА БЕЛЕЖКА</b> до <b>Мария Иванова Петрова</b><br>Относно: удостоверява, че е курсист · 1 лист · Изготвил: Георги Илиев</div>
+    <div class="paper"><b>ПОКАНА</b> до <b>Община Примерово</b><br>Относно: церемония по връчване на удостоверенията · 1 лист · Изготвил: Директор</div>
+    <div class="tb" style="margin-top:12px"><button class="fbtn" id="nw">+ Регистрирай изходящ документ</button></div>
+    <table class="g"><tr><th>Изх. №</th><th>Дата</th><th>Вид</th><th>Получател</th><th>Относно</th><th>Листа</th><th>Изготвил</th></tr>${st.rows.slice().reverse().map(r=>`<tr><td><b>ИЗХ-${r.no}</b></td><td>${r.date}</td><td>${r.kind}</td><td>${esc(r.to)}</td><td>${esc(r.about)}</td><td>${r.pages}</td><td>${r.by}</td></tr>`).join('')}</table>`;
+    $('#nw',bd).onclick=form}
+  function form(){
+    bd.innerHTML=`<form class="frm" novalidate><h4>Регистриране на изходящ документ</h4><div class="small">Номерът се дава автоматично: <b>ИЗХ-${st.next}/${today}</b></div>
+    <div data-k="kind"><label>Вид документ *</label><select name="kind">${['','Писмо','Покана','Служебна бележка','Удостоверение','Отговор'].map(k=>`<option>${k}</option>`).join('')}</select></div>
+    <div data-k="to"><label>Получател *</label><input type="text" name="to"></div>
+    <div data-k="about"><label>Относно *</label><input type="text" name="about"></div>
+    <div data-k="pages"><label>Брой листа *</label><input type="text" name="pages" inputmode="numeric"></div>
+    <div data-k="by"><label>Изготвил *</label><select name="by">${['','Директор','Георги Илиев','Мария Петрова'].map(k=>`<option>${k}</option>`).join('')}</select></div>
+    <div style="display:flex;gap:8px"><button class="fbtn">Регистрирай</button><button type="button" class="fbtn sec" id="cx">Откажи</button></div></form>`;
+    const f=$('form',bd);$('#cx',bd).onclick=list;
+    f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));const E={};
+      if(!d.kind)E.kind='Изберете вида.';if(d.to.trim().length<3)E.to='Въведете получателя.';if(d.about.trim().length<5)E.about='Опишете накратко.';if(!/^\d+$/.test(d.pages.trim())||+d.pages<1)E.pages='Въведете брой листа (число).';if(!d.by)E.by='Изберете кой е изготвил документа.';
+      if(fieldsErr(f,E))return;
+      st.rows.push({no:st.next++,date:today,kind:d.kind,to:d.to.trim(),about:d.about.trim(),pages:+d.pages,by:d.by});toast(`Регистриран с № ИЗХ-${st.next-1}/${today}.`,3000);list()};
+  }
+  list();return st;
+}
+
 addModule({id:'biz',name:'Бизнес програми и регистри',sub:'Въвеждане на данни, справки, деловоден регистър',letter:'≣',color:'#37474f',
  intro:'Специализиран софтуер в офиса: въвеждане и поправяне на записи, справки и електронен регистър на документите.',
  phoneNote:'Такива програми обикновено се ползват на компютър или през браузъра. Упражнявайте в симулатора – стъпките са същите.',
@@ -2086,6 +2261,13 @@ addModule({id:'biz',name:'Бизнес програми и регистри',sub
   sim:h=>registrySim(h),
   check:s=>{const e=[],n=s.rows.slice(2);const a=n.find(r=>/мария/i.test(r.from)&&/петрова/i.test(r.from));W(e,a,'Заявлението на Мария Петрова не е регистрирано.');if(a){W(e,a.kind==='Заявление','Видът на документа от Мария Петрова трябва да е „Заявление“.');W(e,a.to==='Обучения','Заявлението трябва да се насочи към „Обучения“.');W(e,a.pages===1,'Заявлението е 1 лист.');W(e,/бележка/i.test(a.about),'В „Относно“ на заявлението напишете, че е за служебна бележка.')}
     const b=n.find(r=>/офис снаб/i.test(r.from));W(e,b,'Фактурата от Офис Снаб ООД не е регистрирана.');if(b){W(e,b.kind==='Фактура','Видът трябва да е „Фактура“.');W(e,b.to==='Счетоводство','Фактурата трябва да се насочи към „Счетоводство“.');W(e,b.pages===2,'Фактурата е 2 листа.')}return e}},
+ {id:'biz4',title:'Изходяща поща',plan:'А3 1.3.9 – Електронни регистри · А3 3.4 – Изходящи документи',
+  theory:`<ul><li><b>Изходящ</b> е документ, който организацията <b>изпраща</b>: писма, покани, служебни бележки.</li><li>Преди изпращане се регистрира: получава <b>изходящ номер</b> и дата (<i>ИЗХ-211/02.12.2026</i>).</li><li>Записват се: вид, получател, относно, брой листа и кой го е <b>изготвил</b>.</li><li>Номерът се пише върху документа и копието, което остава в архива.</li></ul>`,
+  goal:`<p>Регистрирайте двата документа от бюрото като изходящи – точно по написаното на тях (вид, получател, относно, листа, изготвил).</p>`,
+  pc:['<b>+ Регистрирай изходящ документ</b>.','Попълнете полетата по документа.','<b>Регистрирай</b> и напишете номера върху документа.'],
+  sim:h=>outRegistrySim(h),
+  check:s=>{const e=[],n=s.rows.slice(1);const a=n.find(r=>/петрова/i.test(r.to));W(e,a,'Служебната бележка до Мария Петрова не е регистрирана.');if(a){W(e,a.kind==='Служебна бележка','Видът трябва да е „Служебна бележка“.');W(e,a.by==='Георги Илиев','Служебната бележка е изготвена от Георги Илиев.');W(e,a.pages===1,'Служебната бележка е 1 лист.')}
+    const b=n.find(r=>/примерово/i.test(r.to));W(e,b,'Поканата до Община Примерово не е регистрирана.');if(b){W(e,b.kind==='Покана','Видът трябва да е „Покана“.');W(e,b.by==='Директор','Поканата е изготвена от Директора.');W(e,/церемони/i.test(b.about),'В „Относно“ напишете, че е за церемонията.')}return e}},
  ]});
 
 /* ===== Модул: Теория на ИКТ (тестове) ===== */
@@ -2173,6 +2355,19 @@ addModule({id:'ikt',name:'Основи на ИКТ (теория)',sub:'Крат
     Q('Купили сте обувки онлайн. Колко дни имате по закон да се откажете от покупката?',['3','7','14','30'],2),
   ]),
   check:s=>s.mark()},
+ {id:'ikt5',title:'Части на компютъра',plan:'Б2 1.1 – Компютърна система и работно място',
+  theory:`<ul><li><b>Монитор</b> – екранът. <b>Кутия</b> (системен блок) – самият компютър. При лаптопа всичко е в едно.</li><li><b>Мишка</b> – мести стрелката. <b>Клавиатура</b> – за писане.</li><li><b>Принтер</b> – печата на хартия. <b>Скенер</b> – прави от хартия файл.</li><li><b>USB флашка</b> – малка памет за пренасяне на файлове.</li><li><b>Wi-Fi</b> – безжична връзка с интернет.</li></ul>`,
+  goal:`<p>Отговорете на всички въпроси и натиснете <b>Провери</b>.</p>`,
+  pc:'Изберете отговор на всеки въпрос и натиснете „Провери“.',
+  sim:h=>quizSim(h,[
+    Q('С кое се движи стрелката на екрана?',['Клавиатура','Мишка','Монитор','Принтер'],1),
+    Q('Кое показва картината и текста?',['Монитор','Флашка','Скенер','Кутия'],0),
+    Q('С кое пренасяте файлове от един компютър на друг?',['Монитор','Мишка','USB флашка','Високоговорител'],2),
+    Q('Искате документ на хартия. Какво ви трябва?',['Скенер','Принтер','Микрофон','Камера'],1),
+    Q('Искате от хартиен документ да направите файл. Какво ви трябва?',['Скенер','Принтер','Монитор','Мишка'],0),
+    Q('Какво е Wi-Fi?',['Програма за текст','Безжична връзка с интернет','Вид принтер','Част от мишката'],1),
+  ]),
+  check:s=>s.mark()},
  ]});
 
 /* ===== График на курса (изместен с един учебен ден по-рано: начало 09.11.2026) =====
@@ -2195,29 +2390,29 @@ const SCHED=[
  {d:'2026-11-27',h:'4 ч. практика + 4 ч. теория',t:'Делови срещи – практика · Организация и съхранение на документация',p:'А3 1.1 · А3 3',L:['word9']},
  {d:'2026-11-30',h:'8 ч. практика',t:'Организация и съхранение на документация – практика',p:'А3 1.2.1–1.2.3 – съставяне и регистрация на документи',L:['word9','biz3']},
  {d:'2026-12-01',h:'4 ч. практика + 4 ч. теория',t:'Документация – практика · ИКТ в административните и офис дейности (теория)',p:'А3 1.2 · А3 4.1–4.4',L:['biz3','ikt1']},
- {d:'2026-12-02',h:'4 ч. теория + 4 ч. практика',t:'ИКТ – теория и практика: търсене в интернет, папки и файлове',p:'А3 4.5–4.8 · А3 1.3.1, 1.3.2',L:['ikt2','ikt3','net1','win3','win4']},
+ {d:'2026-12-02',h:'4 ч. теория + 4 ч. практика',t:'ИКТ – теория и практика: първи стъпки (мишка, клавиатура), търсене в интернет, папки',p:'А3 4.5–4.8 · А3 1.3.1, 1.3.2',L:['base1','base2','base3','ikt5','ikt2','ikt3','net1','win3','win4']},
  {d:'2026-12-03',h:'8 ч. практика',t:'ИКТ – практика: файлове и облак, онлайн системи и плащания',p:'А3 1.3.2, 1.3.3, 1.3.4',L:['win5','win6','win7','win8','win9','net2','net3']},
- {d:'2026-12-04',h:'8 ч. практика',t:'ИКТ – практика: специализиран софтуер, текстови документи',p:'А3 1.3.4, 1.3.5',L:['biz1','biz2','word1','word2']},
- {d:'2026-12-07',h:'8 ч. практика',t:'ИКТ – практика: писма, протоколи, доклади, фирмени формуляри',p:'А3 1.3.5, 1.3.8',L:['word3','word5','word6','word8','word9']},
- {d:'2026-12-08',h:'8 ч. практика',t:'ИКТ – практика: документи по шаблон, таблици и изчисления',p:'А3 1.3.8, 1.3.6',L:['word7','excel1','excel2','excel3']},
- {d:'2026-12-09',h:'8 ч. практика',t:'ИКТ – практика: таблици (сортиране, филтри), презентации',p:'А3 1.3.6, 1.3.7',L:['excel4','excel6','ppt1','ppt2','ppt5','ppt8']},
- {d:'2026-12-10',h:'4 ч. практика + 4 ч. теория',t:'ИКТ – електронни регистри · Дигитални технологии: Windows, интернет',p:'А3 1.3.9 · Б2 1.1, 1.2',L:['biz3','win1','win2','net1']},
- {d:'2026-12-11',h:'8 ч. теория',t:'Дигитални технологии: е-услуги, е-подпис, онлайн комуникация, имейл',p:'Б2 1.3, 1.4, 2.5',L:['ikt4','net3','net5','net4']},
+ {d:'2026-12-04',h:'8 ч. практика',t:'ИКТ – практика: специализиран софтуер, текстови документи',p:'А3 1.3.4, 1.3.5',L:['biz1','biz2','word12','word1','word2']},
+ {d:'2026-12-07',h:'8 ч. практика',t:'ИКТ – практика: писма, протоколи, доклади, фирмени формуляри',p:'А3 1.3.5, 1.3.8',L:['word3','word5','word6','word8','word9','word13','word14']},
+ {d:'2026-12-08',h:'8 ч. практика',t:'ИКТ – практика: документи по шаблон, таблици и изчисления',p:'А3 1.3.8, 1.3.6',L:['word7','excel1','excel2','excel3','excel10']},
+ {d:'2026-12-09',h:'8 ч. практика',t:'ИКТ – практика: таблици (сортиране, филтри), презентации',p:'А3 1.3.6, 1.3.7',L:['excel4','excel11','excel6','ppt1','ppt2','ppt5','ppt9','ppt10','ppt8']},
+ {d:'2026-12-10',h:'4 ч. практика + 4 ч. теория',t:'ИКТ – електронни регистри · Дигитални технологии: Windows, интернет',p:'А3 1.3.9 · Б2 1.1, 1.2',L:['biz3','biz4','win1','win2','win10','net1']},
+ {d:'2026-12-11',h:'8 ч. теория',t:'Дигитални технологии: е-услуги, е-подпис, онлайн комуникация, имейл',p:'Б2 1.3, 1.4, 2.5',L:['ikt4','net3','net7','net5','net4']},
  {d:'2026-12-14',h:'4 ч. теория + 4 ч. практика',t:'Дигитални технологии: имейл и облак · Текстообработка',p:'Б2 2.5 · Б2 2.1',L:['net4','net6','word1']},
- {d:'2026-12-15',h:'8 ч. практика',t:'Word: въвеждане, списъци, колони, колонтитули, търсене',p:'Б2 2.1–2.3',L:['word2','word3','word4','word5','word6']},
- {d:'2026-12-16',h:'8 ч. практика',t:'Word: картини, таблици, визитка, сливане, пликове',p:'Б2 2.4–2.7',L:['word7','word8','word10','word11']},
+ {d:'2026-12-15',h:'8 ч. практика',t:'Word: въвеждане, списъци, колони, колонтитули, търсене',p:'Б2 2.1–2.3',L:['word12','word2','word3','word4','word5','word6']},
+ {d:'2026-12-16',h:'8 ч. практика',t:'Word: картини, таблици, визитка, сливане, пликове',p:'Б2 2.4–2.7',L:['word7','word8','word10','word11','word13','word14']},
  {d:'2026-12-17',h:'8 ч. практика',t:'Excel: въвеждане, форматиране, формули',p:'Б2 2.8–2.10',L:['excel1','excel2','excel3']},
- {d:'2026-12-18',h:'8 ч. практика',t:'Excel: функции, адреси, обобщени таблици, печат · PowerPoint: начало',p:'Б2 2.10–2.12',L:['excel4','excel5','excel7','excel8','excel9','ppt1','ppt2','ppt3']},
- {d:'2026-12-21',h:'8 ч. практика',t:'PowerPoint: дизайн, графични обекти, преходи, анимации',p:'Б2 2.13–2.16',L:['ppt4','ppt5','ppt6','ppt7','ppt8']},
+ {d:'2026-12-18',h:'8 ч. практика',t:'Excel: функции, адреси, обобщени таблици, печат · PowerPoint: начало',p:'Б2 2.10–2.12',L:['excel4','excel5','excel10','excel11','excel7','excel8','excel9','ppt1','ppt2','ppt3']},
+ {d:'2026-12-21',h:'8 ч. практика',t:'PowerPoint: дизайн, графични обекти, преходи, анимации',p:'Б2 2.13–2.16',L:['ppt4','ppt5','ppt6','ppt7','ppt9','ppt10','ppt8']},
  {d:'2026-12-22',h:'8 ч. производствена практика',t:'Производствена практика – преговор: файлове и папки',p:'Производствена практика',L:['win4','win5','win6','win7','win8','win9']},
  {d:'2026-12-23',h:'8 ч. производствена практика',t:'Производствена практика – преговор: документи в Word',p:'Производствена практика',L:['word5','word8','word9','word10']},
  {d:'2027-01-04',h:'8 ч. производствена практика',t:'Производствена практика – преговор: Excel',p:'Производствена практика',L:['excel3','excel4','excel5','excel6']},
  {d:'2027-01-05',h:'8 ч. производствена практика',t:'Производствена практика – преговор: диаграми и презентации',p:'Производствена практика',L:['excel7','excel8','ppt2','ppt5','ppt6']},
- {d:'2027-01-06',h:'8 ч. производствена практика',t:'Производствена практика – преговор: е-услуги, имейл, облак',p:'Производствена практика',L:['net2','net3','net4','net6']},
- {d:'2027-01-07',h:'6 ч. производствена практика',t:'Производствена практика – преговор: бизнес програми и регистри',p:'Производствена практика',L:['biz1','biz2','biz3']},
+ {d:'2027-01-06',h:'8 ч. производствена практика',t:'Производствена практика – преговор: е-услуги, имейл, облак',p:'Производствена практика',L:['net2','net3','net4','net6','net7']},
+ {d:'2027-01-07',h:'6 ч. производствена практика',t:'Производствена практика – преговор: бизнес програми и регистри',p:'Производствена практика',L:['biz1','biz2','biz3','biz4']},
  {d:'2027-01-08',h:'6 ч. производствена практика',t:'Производствена практика – пробен изпит',p:'Производствена практика',L:['word9','excel5','ppt6','win6','net2']},
- {d:'2027-01-12',h:'Изпит',t:'Държавен изпит – част теория',p:'Подготовка: тестовете по теория',L:['ikt1','ikt2','ikt3','ikt4']},
- {d:'2027-01-13',h:'Изпит',t:'Държавен изпит – част практика',p:'Подготовка: смесени задачи',L:['word8','excel3','ppt2','win4']},
+ {d:'2027-01-12',h:'Изпит',t:'Държавен изпит – част теория',p:'Подготовка: тестовете по теория',L:['ikt5','ikt1','ikt2','ikt3','ikt4']},
+ {d:'2027-01-13',h:'Изпит',t:'Държавен изпит – част практика',p:'Подготовка: смесени задачи',L:['word8','word13','excel3','ppt2','win4']},
 ];
 const WD=['неделя','понеделник','вторник','сряда','четвъртък','петък','събота'];
 const fdate=iso=>{const [y,m,d]=iso.split('-');return `${d}.${m}.${y}`};
@@ -2292,7 +2487,7 @@ let TV=null;
 ['pointerdown','mousedown','click','dblclick','touchstart'].forEach(ev=>document.addEventListener(ev,e=>{
   if(!TV||!TV.cur)return;const t=e.target;
   if(t.closest&&(t.closest('.tv-bub')||t.closest('.toast')))return;
-  const els=TV.els();if(els.some(x=>x&&x.contains(t)))return;
+  const els=TV.els();if(els.some(x=>x&&x.contains(t))){if(ev==='click')TV.clicked=true;return}
   if(TV.step.free&&TV.step.free().some(x=>x&&x.contains(t)))return;
   e.preventDefault();e.stopPropagation();
   if(ev==='pointerdown'){const b=$('.tv-bub');if(b){b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')}}
@@ -2304,11 +2499,13 @@ function startTour(steps,api,onEnd){
   document.body.append(spot,hand,bub,ok);
   let k=0,raf,busy=false;
   TV={cur:true,step:steps[0],els:()=>{const r=TV.step.target(api);return (Array.isArray(r)?r:[r]).filter(Boolean)}};
+  const isDone=()=>TV.step.done?TV.step.done(api):TV.clicked;
   function show(){
-    TV.step=steps[k];busy=false;
+    TV.step=steps[k];busy=false;TV.clicked=false;TV.k=k;
+    while(TV.step.done&&TV.step.done(api)&&k<steps.length-1){k++;TV.step=steps[k];TV.k=k}
     bub.innerHTML=`<div class="st"><span>Стъпка ${k+1} от ${steps.length}</span><span class="dots">${steps.map((_,j)=>`<i class="${j<k?'ok':j===k?'on':''}"></i>`).join('')}</span></div><div class="tx">${TV.step.text}</div><div class="warn">Натиснете там, където свети жълтата рамка.</div><div class="bt">${TT.can?'<button data-a="say">🔊 Прочети на глас</button>':''}<button class="ex" data-a="exit">Спри урока</button></div>`;
     $$('[data-a]',bub).forEach(b=>b.onclick=()=>{if(b.dataset.a==='say')TT.say(TV.step.text);else{endTour();onEnd&&onEnd(false)}});
-    const els=TV.els();if(els[0])els[0].scrollIntoView({block:'center',behavior:'smooth'});
+    const els=TV.els();if(els[0]&&!TV.step.noScroll)els[0].scrollIntoView({block:'center',behavior:'smooth'});
     if(store.get('voice',false))TT.say(TV.step.text);
   }
   function place(){
@@ -2323,7 +2520,7 @@ function startTour(steps,api,onEnd){
       if(top<B&&top+bh>T&&left<R&&left+bw>L)top=(T>vh/2)?10:vh-bh-10;
       bub.style.top=top+'px';bub.style.left=left+'px';
     }else{spot.style.display='none';hand.style.display='none';bub.style.top=(innerHeight-bub.offsetHeight)/2+'px';bub.style.left=(innerWidth-bub.offsetWidth)/2+'px'}
-    if(!busy&&TV.step.done(api)){busy=true;ok.classList.add('on');setTimeout(()=>{ok.classList.remove('on');k++;if(k>=steps.length){endTour();onEnd&&onEnd(true)}else show()},750)}
+    if(!busy&&isDone()){busy=true;ok.classList.add('on');setTimeout(()=>{ok.classList.remove('on');k++;if(k>=steps.length){endTour();onEnd&&onEnd(true)}else show()},750)}
     raf=requestAnimationFrame(place);
   }
   TV.stop=()=>{cancelAnimationFrame(raf);spot.remove();hand.remove();bub.remove();ok.remove();try{speechSynthesis.cancel()}catch(e){}};
@@ -2348,6 +2545,44 @@ document.head.appendChild(Object.assign(document.createElement('style'),{textCon
 .play .win{position:absolute;left:30%;top:22%;width:40%;background:#fff;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.3);padding:14px;font-size:16px;z-index:4}
 .play .cnt{position:absolute;right:12px;top:10px;background:#fff;border-radius:10px;padding:6px 12px;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.15)}
 `}));
+
+/* --- клавиатура --- */
+document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`
+.kb{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
+.kb textarea{width:100%;min-height:120px;font:22px/1.5 Inter,sans-serif;padding:10px;border:2px solid #9fb6c8;border-radius:10px;resize:vertical}
+.kb textarea:focus{outline:none;border-color:#2b6a8a;box-shadow:0 0 0 3px #2b6a8a33}
+.keys{margin-top:12px;display:grid;gap:5px;user-select:none}
+.keys .r{display:flex;gap:5px}
+.keys span{flex:1;height:38px;border:1px solid #c9c2b1;border-bottom-width:3px;border-radius:7px;background:#faf8f3;display:grid;place-items:center;font-size:12px;color:#555;transition:background .1s}
+.keys span.w2{flex:2}.keys span.w3{flex:3}.keys span.w6{flex:7}
+.keys span.lab{font-weight:700;color:#1f2a35;background:#fff3cf}
+.keys span.on{background:#2b6a8a;color:#fff}
+.kb .lang{font-size:13px;color:var(--muted);margin-top:6px}
+.scr{height:380px;overflow-y:auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px;font-size:17px;line-height:1.6}
+.scr .boxn{display:inline-block;width:48px;height:48px;border:2px solid #9fb6c8;border-radius:8px;margin:4px;text-align:center;line-height:44px;font-weight:700;cursor:pointer;background:#f6f9fc}
+.scr .boxn.hit{background:#2e7d4f;color:#fff;border-color:#2e7d4f}
+`}));
+function keyboardSim(host){
+  const st={max:''};
+  const K=[[['Esc'],...'1234567890'.split('').map(x=>[x]),['⌫ Backspace','w3 lab','Backspace']],[['Tab','w2'],...Array(12).fill(['']),['Enter ↵','w2 lab','Enter']],[['Caps','w2'],...Array(11).fill(['']),['']],[['⇧ Shift','w3 lab','ShiftLeft'],...Array(10).fill(['']),['⇧ Shift','w3 lab','ShiftRight']],[['Ctrl','w2'],['Alt','w2 lab','AltLeft'],['Интервал','w6 lab','Space'],['Alt','w2'],['Ctrl','w2']]];
+  const b=el(`<div class="kb"><textarea spellcheck="false" placeholder="Щракнете тук и пишете…"></textarea><div class="lang">Ако излизат латински букви (abc), натиснете <kbd>Alt</kbd>+<kbd>Shift</kbd> – долу вдясно на екрана трябва да пише <b>БГ</b>.</div><div class="keys">${K.map(r=>`<div class="r">${r.map(k=>`<span class="${k[1]||''}" data-c="${k[2]||''}">${k[0]}</span>`).join('')}</div>`).join('')}</div></div>`);
+  host.appendChild(b);const ta=$('textarea',b);st.ta=ta;
+  ta.addEventListener('input',()=>{if(ta.value.length>st.max.length||ta.value.includes('грешкаа'))st.max=ta.value;if(/грешкаа/.test(ta.value))st.extra=true});
+  const lit=(c,on)=>{const k=$(`[data-c="${c}"]`,b);if(k)k.classList.toggle('on',on)};
+  ta.addEventListener('keydown',e=>{lit(e.code,true);if(e.key==='Backspace')st.bs=(st.bs||0)+1;if(e.key==='Enter')st.enter=true});ta.addEventListener('keyup',e=>lit(e.code,false));
+  return st;
+}
+function scrollSim(host){
+  const st={found:false,hit:false,maxTop:0};
+  let html='<h3 style="margin-top:0">Дълга страница</h3><p>Тази страница е по-дълга от екрана. За да видите долната част, <b>превъртете</b> с колелцето на мишката или с плъзгача вдясно.</p>';
+  for(let i=1;i<=12;i++){html+=`<p>Абзац ${i}. Читалището в с. Чепинци организира курсове, срещи и празници. Тук младежите се учат да работят с компютър, документи и интернет.</p>`;if(i===6)html+=`<p><b>Намерете квадратчето с числото 7 и щракнете върху него:</b><br>${[3,9,1,4,7,2,8].map(n=>`<span class="boxn" data-n="${n}">${n}</span>`).join('')}</p>`}
+  html+='<p style="text-align:center;margin-top:30px"><button class="btn primary" id="sfin">Намерих края!</button></p>';
+  const b=el(`<div class="scr">${html}</div>`);host.appendChild(b);st.box=b;
+  b.addEventListener('scroll',()=>{st.maxTop=Math.max(st.maxTop,b.scrollTop);if(st.found&&b.scrollTop<30)st.backTop=true});
+  $('#sfin',b).onclick=()=>{st.found=true;toast('Браво! Стигнахте края на страницата.')};
+  $$('.boxn',b).forEach(x=>x.onclick=()=>{$$('.boxn',b).forEach(y=>y.classList.remove('hit'));x.classList.add('hit');st.box7=x.dataset.n==='7';st.picked=x.dataset.n});
+  return st;
+}
 const BALC=['#e53935','#1e88e5','#43a047','#fb8c00','#8e24aa'];
 function mouseSim(host){
   const st={pops:0,opened:false,binned:0};
@@ -2361,14 +2596,14 @@ function mouseSim(host){
   folder.addEventListener('dblclick',e=>e.preventDefault());
   const bin=el(`<div class="ico" id="pbin" style="left:76%;top:62%">${WICON.bin}Кошче</div>`);P.appendChild(bin);
   ['стар файл.docx','чернова.docx'].forEach((n,i)=>{const f=el(`<div class="ico pfile" style="left:${12+i*18}%;top:64%">${iconFor({t:'docx'})}${n}</div>`);P.appendChild(f);
-    f.addEventListener('pointerdown',e=>{e.preventDefault();f.setPointerCapture(e.pointerId);const pr=P.getBoundingClientRect(),fr=f.getBoundingClientRect(),dx=e.clientX-fr.left,dy=e.clientY-fr.top;f.classList.add('drag');
+    f.addEventListener('pointerdown',e=>{e.preventDefault();try{f.setPointerCapture(e.pointerId)}catch(_){}const pr=P.getBoundingClientRect(),fr=f.getBoundingClientRect(),dx=e.clientX-fr.left,dy=e.clientY-fr.top;f.classList.add('drag');
       const over=ev=>{const br=bin.getBoundingClientRect();return ev.clientX>br.left-10&&ev.clientX<br.right+10&&ev.clientY>br.top-10&&ev.clientY<br.bottom+10};
       f.onpointermove=ev=>{f.style.left=(ev.clientX-pr.left-dx)+'px';f.style.top=(ev.clientY-pr.top-dy)+'px';bin.classList.toggle('hot',over(ev))};
       f.onpointerup=ev=>{f.onpointermove=null;f.classList.remove('drag');bin.classList.remove('hot');if(over(ev)){f.remove();st.binned++;toast('Файлът е в кошчето.')}}})});
   st.P=P;return st;
 }
-addModule({id:'base',name:'Първи стъпки',sub:'Мишка: щракване, двойно щракване, влачене',letter:'●',color:'#2e7d4f',
- intro:'За съвсем начинаещи: как се работи с мишката.',
+addModule({id:'base',name:'Първи стъпки',sub:'Мишка, клавиатура, превъртане',letter:'●',color:'#2e7d4f',
+ intro:'За съвсем начинаещи: мишка, клавиатура и превъртане.',
  lessons:[
  {id:'base1',title:'Мишката: щракване, двойно щракване, влачене',plan:'Б2 1.1 – Работно пространство в Windows',
   learn:['какво е <b>щракване</b>','какво е <b>двойно щракване</b>','как се <b>влачи</b> нещо с мишката'],
@@ -2378,30 +2613,474 @@ addModule({id:'base',name:'Първи стъпки',sub:'Мишка: щракв�
   sim:h=>mouseSim(h),
   tour:[
    {text:'Хванете мишката с дясната ръка. Когато я местите по масата, стрелката на екрана също се мести.<br><br>Преместете стрелката върху <b>балона</b> и натиснете веднъж <b>левия бутон</b>. Това се казва <b>щракване</b>.',target:s=>$('.bal',s.P),done:s=>s.pops>=1},
-   {text:'Браво! Сега <b>двойно щракване</b>: натиснете левия бутон <b>два пъти бързо</b> върху папката <b>Снимки</b>. Така се отварят папки и файлове.',target:s=>$('#pfold',s.P),done:s=>s.opened},
+   {text:'Браво! Сега <b>двойно щракване</b>: натиснете левия бутон <b>два пъти бързо</b> върху папката <b>Снимки</b>. Така се отварят папки и файлове.',target:s=>$('#pfold',s.P),done:s=>s.opened,act:async s=>{tap($('#pfold',s.P));await sleep(60);tap($('#pfold',s.P))}},
    {text:'Затворете папката с бутона <b>Затвори</b>.',target:s=>$('.win button',s.P),done:s=>!$('.win',s.P)},
-   {text:'Сега <b>влачене</b>. Натиснете върху файла <b>стар файл.docx</b> и <b>задръжте</b> бутона. Без да пускате, преместете мишката до <b>Кошчето</b> и пуснете.',target:s=>[$('.pfile',s.P),$('#pbin',s.P)],done:s=>s.binned>=1},
+   {text:'Сега <b>влачене</b>. Натиснете върху файла <b>стар файл.docx</b> и <b>задръжте</b> бутона. Без да пускате, преместете мишката до <b>Кошчето</b> и пуснете.',target:s=>[$('.pfile',s.P),$('#pbin',s.P)],done:s=>s.binned>=1,act:s=>{const f=$('.pfile',s.P),b=$('#pbin',s.P).getBoundingClientRect(),r=f.getBoundingClientRect(),o=(x,y)=>({bubbles:true,clientX:x,clientY:y,pointerId:1});f.dispatchEvent(new PointerEvent('pointerdown',o(r.left+10,r.top+10)));f.dispatchEvent(new PointerEvent('pointermove',o(b.left+20,b.top+20)));f.dispatchEvent(new PointerEvent('pointerup',o(b.left+20,b.top+20)))}},
   ],
   check:s=>{const e=[];W(e,s.pops>=5,`Спукани са ${s.pops} от 5 балона.`);W(e,s.opened,'Папката „Снимки“ не е отворена (двойно щракване).');W(e,s.binned>=2,'Не двата файла са в Кошчето.');return e}},
+ {id:'base2',title:'Клавиатурата: писане, главни букви, поправяне',plan:'Б1 1.1 – Писане на клавиатура · Б2 2.1 – Въвеждане на текст',
+  learn:['как се пише с клавиатурата','как се пише <b>главна буква</b>','как се минава на <b>нов ред</b> и как се <b>изтрива</b>'],
+  theory:`<ul><li>Щракнете в полето – появява се мигаща черта (<b>курсор</b>). Там се появяват буквите.</li><li><kbd>Shift</kbd> + буква – <b>главна буква</b>.</li><li><b>Интервал</b> – дългият клавиш долу; разделя думите.</li><li><kbd>Enter</kbd> – нов ред. <kbd>Backspace</kbd> – изтрива последната буква.</li><li>Ако излизат латински букви, сменете езика с <kbd>Alt</kbd>+<kbd>Shift</kbd>.</li></ul>`,
+  goal:`<p>Изтрийте всичко в полето и напишете точно, на 2 реда:</p><div class="paper" style="font-size:16px">Казвам се Мария Петрова.<br>Живея в Чепинци.</div>`,
+  pc:['Щракнете в полето.','Главна буква: <kbd>Shift</kbd> + буквата.','Нов ред: <kbd>Enter</kbd>. Грешка: <kbd>Backspace</kbd>.'],
+  sim:h=>keyboardSim(h),
+  check:s=>{const v=s.ta.value.replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean),e=[];W(e,v[0]==='Казвам се Мария Петрова.',`Първият ред трябва да е „Казвам се Мария Петрова.“${v[0]?` (сега: „${esc(v[0])}“)`:''}`);W(e,v[1]==='Живея в Чепинци.',`Вторият ред трябва да е „Живея в Чепинци.“${v[1]?` (сега: „${esc(v[1])}“)`:''}`);W(e,v.length<=2,'Има повече от 2 реда – изтрийте излишното.');return e}},
+ {id:'base3',title:'Превъртане на страница',plan:'Б2 1.1 – Работно пространство · Б2 1.2 – Работа в интернет',
+  learn:['какво е <b>превъртане</b>','как се превърта с <b>колелцето</b> на мишката'],
+  theory:`<ul><li>Когато страницата е по-дълга от екрана, долната част е скрита.</li><li><b>Колелцето</b> на мишката: към себе си – страницата слиза надолу; от себе си – качва се нагоре.</li><li>Може и с плъзгача вдясно или с клавишите <kbd>↓</kbd> <kbd>↑</kbd>.</li></ul>`,
+  goal:`<ul><li>Намерете квадратчето с числото <b>7</b> и щракнете върху него.</li><li>Стигнете края на страницата и натиснете <b>Намерих края!</b></li></ul>`,
+  pc:['Поставете стрелката върху текста.','Въртете колелцето на мишката.'],
+  sim:h=>scrollSim(h),
+  check:s=>{const e=[];W(e,s.box7,s.picked?`Щракнахте ${s.picked}, а трябва 7.`:'Не сте щракнали квадратчето със 7.');W(e,s.found,'Не сте натиснали „Намерих края!“.');return e}},
  ]});
 MODS.unshift(MODS.pop());
 
-/* ----- Туториали за съществуващи уроци ----- */
-function addTour(id,learn,steps){const x=MODS.flatMap(m=>m.lessons).find(l=>l.id===id);if(x){x.tour=steps;x.learn=learn}}
-addTour('win1',['какво е <b>работен плот</b> и <b>лента на задачите</b>','как се отваря менюто <b>„Старт“</b>','как се пуска и затваря програма'],[
- {text:'Това е <b>работният плот</b> на Windows – основният екран.<br>Долу е <b>лентата на задачите</b>. Натиснете бутона <b>„Старт“</b> – четирите сини квадратчета.',target:s=>$('.taskbar .tb'),done:s=>!!$('.startm')},
- {text:'Отвори се менюто <b>„Старт“</b>. Тук са програмите. Натиснете <b>Word</b>.',target:s=>$('.startm [data-app=word]'),done:s=>s.launched.word},
- {text:'Word се отвори в <b>прозорец</b>. Горе вдясно има три бутона. С <b>✕</b> прозорецът се затваря. Натиснете <b>✕</b>.',target:s=>$('.wwin .wb.cl'),done:s=>s.flags.closed&&s.flags.closed.word},
- {text:'Програма може и да се <b>търси</b>. Отворете пак <b>„Старт“</b>.',target:s=>$('.taskbar .tb'),done:s=>!!$('.startm')},
- {text:'Горе има поле за търсене. С клавиатурата напишете: <b>excel</b>',target:s=>$('.startm input'),done:s=>{const i=$('.startm input');return i&&/excel/i.test(i.value)}},
- {text:'Намери се <b>Excel</b>. Натиснете го.',target:s=>$('.startm [data-app=excel]'),done:s=>s.launched.excel},
-]);
-addTour('word1',['как се <b>маркира</b> дума','как се прави <b>удебелен</b> текст','как се сменя <b>размерът</b> на буквите'],[
- {text:'Това е документ в Word. Преди да промените дума, трябва да я <b>маркирате</b>.<br>Щракнете <b>два пъти бързо</b> върху думата <b>ЗАЯВЛЕНИЕ</b>.',target:s=>$$('div',s.ed).find(d=>d.textContent.trim()==='ЗАЯВЛЕНИЕ'),done:s=>{const t=getSelection().toString();return /ЗАЯВЛЕНИЕ/.test(t)}},
- {text:'Думата е <b>маркирана</b> – оцветена е в синьо. Горе е лентата с бутони. Натиснете <b>B</b> – буквите ще станат удебелени.',target:s=>$('[data-tool=b]'),done:s=>wAll(s.ed,'ЗАЯВЛЕНИЕ',isBold)},
- {text:'Сега ще увеличим буквите. Натиснете <b>Размер</b>.',target:s=>$('[data-tool=size]'),done:s=>!!$('.pop')||wAll(s.ed,'ЗАЯВЛЕНИЕ',x=>Math.round(ptOf(x))===16),free:s=>[$('.pop')]},
- {text:'Това са размерите на буквите. По-голямо число – по-големи букви. Изберете <b>16</b>.',target:s=>$$('.pop button').find(b=>b.textContent==='16')||$('[data-tool=size]'),done:s=>wAll(s.ed,'ЗАЯВЛЕНИЕ',x=>Math.round(ptOf(x))===16)},
-]);
+
+/* ===== Туториали (урок стъпка по стъпка) за всеки урок =====
+   Всяка стъпка: {text, target(api)→елемент или масив, done(api)→true, когато е изпълнена (ако липсва – щракване в целта),
+   act(api) – само за автоматичните тестове: изпълнява стъпката. */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function tap(e){if(!e)return;const r=e.getBoundingClientRect(),o={bubbles:true,cancelable:true,composed:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2,button:0,pointerId:1,pointerType:'mouse',isPrimary:true};
+  e.dispatchEvent(new PointerEvent('pointerdown',o));e.dispatchEvent(new MouseEvent('mousedown',o));e.dispatchEvent(new PointerEvent('pointerup',o));e.dispatchEvent(new MouseEvent('mouseup',o));e.dispatchEvent(new MouseEvent('click',o))}
+function setVal(e,v){if(!e)return;e.focus();if(e.isContentEditable){const r=document.createRange();r.selectNodeContents(e);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('insertText',false,v)}else{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}}
+function selText(root,a,b,collapse){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n,s=null,e=null;while(n=w.nextNode()){if(!s&&n.nodeValue.includes(a))s=[n,n.nodeValue.indexOf(a)];if(s&&!e){const from=n===s[0]?s[1]:0,i=n.nodeValue.indexOf(b,from);if(i>=0)e=[n,i+b.length]}}if(!s)return;root.focus&&root.focus();const r=document.createRange();r.setStart(...s);if(collapse)r.collapse(true);else r.setEnd(...(e||s));const g=getSelection();g.removeAllRanges();g.addRange(r)}
+const tg=x=>typeof x==='string'?()=>$(x):x;
+const C=(text,target,done,o)=>Object.assign({text,target:tg(target),done},o||{});
+const byTx=(sel,t)=>()=>$$(sel).find(b=>b.textContent.trim()===t);
+const TAB=(name,text)=>C(text||`Горе натиснете раздела <b>${name}</b>.`,byTx('.rtabs button',name),()=>{const b=byTx('.rtabs button',name)();return !!b&&b.classList.contains('on')});
+const TOOL=(id,text,done)=>C(text,`.tbar [data-tool="${id}"]`,done);
+const POPB=(k,text,done)=>C(text,()=>$$('.pop button').find(b=>[b.dataset.k,b.dataset.s,b.dataset.n,b.dataset.f].includes(k)||b.textContent.trim()===k),done);
+const TYPE=(text,target,done,val)=>C(text,target,done,{act:s=>setVal(tg(target)(s),typeof val==='function'?val(s):val)});
+const SELV=(text,target,val)=>C(text,target,()=>{const e=tg(target)();return !!e&&(e.value===val||(e.selectedOptions&&e.selectedOptions[0]&&e.selectedOptions[0].text===val))},{act:()=>{const e=tg(target)();const o=[...e.options].find(o=>o.value===val||o.text===val);e.value=o.value;e.dispatchEvent(new Event('change',{bubbles:true}))}});
+const anchorIn=e=>{const s=getSelection();return !!e&&s.rangeCount>0&&e.contains(s.anchorNode)};
+// --- Word ---
+const WB=t=>()=>{const ed=$('.wed');return ed&&[...ed.querySelectorAll('div,li,td')].filter(d=>d.textContent.includes(t)).pop()};
+const WSEL=(text,a,b)=>C(text,()=>{const ed=$('.wed');if(!ed)return null;const x=[...ed.children].filter(d=>{const i=ed.textContent.indexOf(a),j=ed.textContent.indexOf(b);return d.textContent.includes(a)||d.textContent.includes(b)||(i>=0&&j>i&&ed.textContent.indexOf(d.textContent)>i&&ed.textContent.indexOf(d.textContent)<j&&d.textContent.trim())});return x.length?x:null},()=>{const t=getSelection().toString();return t.includes(a)&&t.includes(b)},{act:()=>selText($('.wed'),a,b)});
+const WCARET=(text,t,at)=>C(text,WB(t),()=>anchorIn(WB(t)()),{act:()=>{const ed=$('.wed');if(at==null){const b=WB(t)();const r=document.createRange();r.selectNodeContents(b);r.collapse(false);ed.focus();const g=getSelection();g.removeAllRanges();g.addRange(r)}else selText(ed,at,at,true)}});
+const isAlign=(t,a)=>()=>{const ed=$('.wed');return !!ed&&wAll(ed,t,x=>alignOf(x)===a)};
+// --- Windows ---
+const XW=s=>s.wins.find(w=>w.app==='explorer'&&!w.min);
+const XROW=n=>()=>$$('.wwin:not(.min) .row').find(r=>{const x=$('.nm',r);return x&&x.textContent===n});
+const XCMD=c=>`.wwin:not(.min) .cmd [data-c="${c}"]`;
+const XNAV=r=>()=>$$('.wwin:not(.min) .navp button').find(b=>b.textContent.trim()===r);
+const XPATH=p=>s=>{const w=XW(s);return !!w&&w.path.join('/')===p};
+const XSEL=n=>s=>{const w=XW(s);return !!w&&w.sel.length===1&&w.sel[0].endsWith('/'+n)};
+const XDBL=(text,n,done)=>C(text,XROW(n),done,{act:async()=>{tap(XROW(n)());await sleep(60);tap(XROW(n)())}});
+const XCLICK=(text,n)=>C(text,XROW(n),XSEL(n));
+const START=t=>C(t||'Натиснете бутона <b>„Старт“</b> долу – четирите сини квадратчета.','.taskbar .tb',()=>!!$('.startm'));
+// --- Excel ---
+const XL=r=>{const p=xparse(r);return ()=>$(`.xg td[data-r="${p.r}"][data-c="${p.c}"]`)};
+const CELL=(ref,text)=>C(text||`Щракнете клетката <b>${ref}</b>.`,XL(ref),s=>{const p=xparse(ref);return s.act&&false||(current.api.sel.r1===p.r&&current.api.sel.c1===p.c&&current.api.sel.r2===p.r&&current.api.sel.c2===p.c)});
+const norm=v=>String(v).toUpperCase().replace(/\s/g,'');
+const FX=(text,v)=>C(text,'.xfx .fx',()=>{const f=$('.xfx .fx');return !!f&&norm(f.value)===norm(v)},{act:()=>setVal($('.xfx .fx'),v)});
+const OKB=(ref,v,text)=>C(text||'Натиснете <b>✓</b> вляво от лентата (или клавиша <b>Enter</b>), за да запишете.','.xfx .ok',s=>norm(s.raw(ref))===norm(v),{act:()=>{const f=$('.xfx .fx');f.focus();f.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))}});
+const RANGE=(a,b,text)=>C(text||`Натиснете върху <b>${a}</b>, задръжте левия бутон и плъзнете до <b>${b}</b>. Така се маркира област.`,()=>{const A=xparse(a),B=xparse(b),o=[];for(let r=A.r;r<=B.r;r++)for(let c=A.c;c<=B.c;c++){const e=XL(XC[c-1]+r)();if(e)o.push(e)}return o},()=>{const s=current.api.sel,A=xparse(a),B=xparse(b);return Math.min(s.r1,s.r2)===A.r&&Math.max(s.r1,s.r2)===B.r&&Math.min(s.c1,s.c2)===A.c&&Math.max(s.c1,s.c2)===B.c},{act:()=>{const nb=$('.xfx .nb');nb.value=a+':'+b;nb.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))}});
+// --- PowerPoint ---
+const THUMB=(i,text)=>C(text,()=>$$('.pthumbs .th')[i],s=>s.cur===i);
+const PF=(cls,text,f)=>C(text,'.stage '+cls,s=>document.activeElement===$('.stage '+cls)||s.sel===f,{act:()=>{const e=$('.stage '+cls);e.focus()}});
+const PTYPE=(cls,f,text,v)=>TYPE(text,'.stage '+cls,s=>pTxt(s.slides[s.cur][f]).includes(v),v);
+const QUIZ=[C('Прочетете въпроса. Щракнете <b>кръгчето</b> пред отговора, който смятате за верен.',()=>$('.qz .q'),s=>s.ans[0]!=null,{act:()=>tap($('.qz .q input'))}),
+            C('Така се отговаря на всеки въпрос. Когато отговорите на всички, натиснете <b>Провери</b> (вляво). Сега натиснете <b>Напред</b>.',()=>null,null,{next:true})];
+
+const TOURS={
+ base2:[
+  C('Щракнете в бялото поле. Ще се появи мигаща черта – <b>курсор</b>. Там ще се появяват буквите.','.kb textarea',s=>document.activeElement===s.ta,{act:s=>s.ta.focus()}),
+  TYPE('Напишете с клавиатурата думата <b>мама</b>.','.kb textarea',s=>/мама/.test(s.ta.value),'мама'),
+  TYPE('Натиснете <b>Интервал</b> – дългия клавиш най-долу. После напишете <b>Мария</b> с главно М: задръжте <b>Shift</b> и натиснете <b>М</b>.','.kb textarea',s=>/мама Мария/.test(s.ta.value),'мама Мария'),
+  TYPE('Натиснете <b>Enter</b> – курсорът минава на нов ред.','.kb textarea',s=>/\n/.test(s.ta.value),'мама Мария\n'),
+  TYPE('Напишете <b>грешкаа</b> – нарочно с две <b>а</b> накрая.','.kb textarea',s=>s.extra,'мама Мария\nгрешкаа'),
+  TYPE('Изтрийте последното <b>а</b> с клавиша <b>Backspace</b> ⌫ (горе вдясно). Той изтрива буквата преди курсора.','.kb textarea',s=>s.extra&&/грешка$/.test(s.ta.value),'мама Мария\nгрешка'),
+ ],
+ base3:[
+  C('Поставете стрелката на мишката върху текста и завъртете <b>колелцето</b> към себе си. Страницата ще слезе надолу.',s=>s.box,s=>s.maxTop>150,{noScroll:true,act:s=>{s.box.scrollTop=400;s.box.dispatchEvent(new Event('scroll'))}}),
+  C('Продължете надолу до края. Там натиснете бутона <b>Намерих края!</b>',s=>{const b=$('#sfin',s.box),r=b.getBoundingClientRect(),q=s.box.getBoundingClientRect();return r.bottom<=q.bottom&&r.top>=q.top?b:s.box},s=>s.found,{noScroll:true,act:s=>{s.box.scrollTop=99999;s.box.dispatchEvent(new Event('scroll'));tap($('#sfin',s.box))}}),
+  C('Сега се върнете най-горе – завъртете колелцето <b>от себе си</b>.',s=>s.box,s=>s.backTop,{noScroll:true,act:s=>{s.box.scrollTop=0;s.box.dispatchEvent(new Event('scroll'))}}),
+ ],
+ win1:[
+  C('Това е <b>работният плот</b> на Windows – основният екран. Долу е <b>лентата на задачите</b>. Натиснете бутона <b>„Старт“</b> – четирите сини квадратчета.','.taskbar .tb',()=>!!$('.startm')),
+  C('Отвори се менюто <b>„Старт“</b>. Тук са програмите. Натиснете <b>Word</b>.','.startm [data-app=word]',s=>s.launched.word),
+  C('Word се отвори в <b>прозорец</b>. Горе вдясно има три бутона. С <b>✕</b> прозорецът се затваря. Натиснете <b>✕</b>.','.wwin .wb.cl',s=>s.flags.closed&&s.flags.closed.word),
+  START('Програма може и да се <b>търси</b>. Отворете пак <b>„Старт“</b>.'),
+  TYPE('Горе има поле за търсене. С клавиатурата напишете: <b>excel</b>','.startm input',()=>{const i=$('.startm input');return !!i&&/excel/i.test(i.value)},'excel'),
+  C('Намери се <b>Excel</b>. Натиснете го.','.startm [data-app=excel]',s=>s.launched.excel),
+ ],
+ win2:[
+  C('Това е прозорецът на Word. Горе вдясно натиснете <b>—</b>. Прозорецът ще се скрие (<b>минимизиране</b>).','.wwin:not(.min) [data-a=min]',s=>s.flags.minimized),
+  C('Прозорецът е скрит в <b>лентата на задачите</b> долу. Натиснете иконата на <b>Word</b>, за да го върнете.','.taskbar .tb[title=Word]',s=>s.flags.restored),
+  C('Натиснете <b>☐</b> – прозорецът ще стане на <b>цял екран</b> (максимизиране).','.wwin:not(.min) [data-a=max]',s=>s.flags.maximized),
+  C('Натиснете <b>✕</b> – програмата ще се затвори.','.wwin:not(.min) [data-a=close]',s=>s.flags.closed&&s.flags.closed.word),
+ ],
+ win3:[
+  C('Долу натиснете жълтата папка – това е <b>File Explorer</b>. С него се разглеждат папките и файловете.','.taskbar .tb[title="File Explorer"]',s=>!!XW(s)),
+  C('Вляво са основните папки. Натиснете <b>Документи</b>.',XNAV('Документи'),XPATH('Документи')),
+  XDBL('Щракнете <b>два пъти бързо</b> върху папката <b>Курс АОД</b>, за да я отворите.','Курс АОД',XPATH('Документи/Курс АОД')),
+  C('Горе в <b>адресната лента</b> се вижда къде сте: <i>Документи › Курс АОД</i>. Натиснете стрелката <b>↑</b>, за да се върнете една папка нагоре.','.wwin:not(.min) .nav[data-n=up]',XPATH('Документи')),
+ ],
+ win4:[
+  C('Сега сте в папка <b>Документи</b>. Горе натиснете <b>Нов</b>.',XCMD('new'),()=>!!$('.pop')),
+  POPB('dir','Изберете <b>Папка</b>.',()=>!!$('.ren')),
+  C('Появи се нова папка и името ѝ е маркирано. Напишете <b>Моята папка</b> и натиснете <b>Enter</b>.','.ren',s=>has(s,['Документи','Моята папка']),{act:()=>{const i=$('.ren');i.value='Моята папка';i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))}}),
+ ],
+ win5:[
+  XCLICK('Щракнете <b>веднъж</b> върху файла <b>Протокол.docx</b>, за да го изберете. Той ще се оцвети в синьо.','Протокол.docx'),
+  C('Горе натиснете <b>Преименувай</b>.',XCMD('ren'),()=>!!$('.ren')),
+  C('Старото име е маркирано (без <b>.docx</b>). Напишете <b>Протокол_12.11</b> и натиснете <b>Enter</b>.','.ren',s=>has(s,['Документи','Протокол_12.11.docx']),{act:()=>{const i=$('.ren');i.value='Протокол_12.11';i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))}}),
+ ],
+ win6:[
+  C('Сложете <b>отметка</b> в квадратчето пред <b>Заявление_1.docx</b>.',()=>{const r=XROW('Заявление_1.docx')();return r&&$('input',r)},XSEL('Заявление_1.docx'),{act:()=>tap($('input',XROW('Заявление_1.docx')()))}),
+  C('Натиснете <b>Изрежи</b>. Файлът ще се премести там, където го поставите.',XCMD('cut')),
+  C('Вляво натиснете <b>Документи</b>.',XNAV('Документи'),XPATH('Документи')),
+  XDBL('Отворете папката <b>Заявления</b> – два пъти бързо.','Заявления',XPATH('Документи/Заявления')),
+  C('Натиснете <b>Постави</b>. Файлът е вече тук.',XCMD('paste'),s=>has(s,['Документи','Заявления','Заявление_1.docx'])),
+ ],
+ win7:[
+  XCLICK('Щракнете веднъж върху <b>стар_списък.docx</b>.','стар_списък.docx'),
+  C('Натиснете <b>Изтрий</b>. Файлът отива в Кошчето.',XCMD('del'),s=>!has(s,['Документи','стар_списък.docx'])),
+  C('Вляво натиснете <b>Кошче</b>.',XNAV('Кошче'),XPATH('Кошче')),
+  XCLICK('Тук са изтритите файлове. Щракнете върху <b>Важен_договор.pdf</b>.','Важен_договор.pdf'),
+  C('Натиснете <b>Възстанови</b> – файлът се връща на старото място.',XCMD('restore'),s=>has(s,['Документи','Важен_договор.pdf'])),
+ ],
+ win8:[
+  XCLICK('Щракнете веднъж върху папката <b>Снимки от курса</b>.','Снимки от курса'),
+  C('Натиснете <b>Компресирай в ZIP</b>. Ще се появи архив с цип.',XCMD('zip'),s=>has(s,['Документи','Снимки от курса.zip'])),
+  C('Архивът е избран. Натиснете <b>Копирай</b>.',XCMD('copy')),
+  C('Вляво натиснете <b>OneDrive</b> – това е облакът.',XNAV('OneDrive'),XPATH('OneDrive')),
+  C('Натиснете <b>Постави</b>.',XCMD('paste'),s=>has(s,['OneDrive','Снимки от курса.zip'])),
+ ],
+ win9:[
+  C('Горе вдясно щракнете в полето <b>Търсене</b>.','.wwin:not(.min) .search',()=>document.activeElement===$('.wwin:not(.min) .search'),{act:()=>$('.wwin:not(.min) .search').focus()}),
+  TYPE('Напишете <b>протокол</b>. Резултатите се показват веднага.','.wwin:not(.min) .search',s=>s.flags.searched&&/протокол/i.test(($('.wwin:not(.min) .search')||{}).value||''),'протокол'),
+  XDBL('Отворете <b>Протокол_12.11.docx</b> – два пъти бързо.','Протокол_12.11.docx',s=>s.opened.some(p=>p.endsWith('Протокол_12.11.docx'))),
+ ],
+ win10:[
+  START(),
+  C('Долу вдясно в менюто натиснете <b>⏻</b> – бутона за захранване.','.startm .pwr',()=>!!$('.pmenu')),
+  C('Изберете <b>Рестартиране</b>. Компютърът ще се изключи и веднага ще се включи отново.','.pmenu [data-p=restart]',s=>(s.powerLog||[]).includes('restart')),
+ ],
+ word12:[
+  C('Това е празна страница. Щракнете в нея – ще се появи мигаща черта (<b>курсор</b>).','.wed',s=>anchorIn(s.ed),{act:s=>{s.ed.focus();const r=document.createRange();r.selectNodeContents(s.ed);r.collapse(false);getSelection().removeAllRanges();getSelection().addRange(r)}}),
+  TYPE('Напишете <b>Здравейте,</b> – с главно З (задръжте <b>Shift</b>) и запетая накрая.','.wed',s=>wText(s.ed).includes('Здравейте,'),'Здравейте,'),
+  C('Натиснете <b>Enter</b> – ще минете на нов ред. Напишете <b>Как сте?</b>','.wed',s=>/Здравейте,\s*\n\s*Как сте\?/.test(wText(s.ed)),{act:s=>{s.ed.focus();document.execCommand('insertParagraph');document.execCommand('insertText',false,'Как сте?')}}),
+  TOOL('para','Натиснете <b>¶</b> – ще видите скритите знаци: <b>¶</b> е там, където сте натиснали Enter.',s=>s.para),
+ ],
+ word1:[
+  C('Това е документ в Word. Преди да промените дума, трябва да я <b>маркирате</b>. Щракнете <b>два пъти бързо</b> върху думата <b>ЗАЯВЛЕНИЕ</b>.',WB('ЗАЯВЛЕНИЕ'),()=>/ЗАЯВЛЕНИЕ/.test(getSelection().toString()),{act:()=>selText($('.wed'),'ЗАЯВЛЕНИЕ','ЗАЯВЛЕНИЕ')}),
+  TOOL('b','Думата е <b>маркирана</b> – оцветена е в синьо. Горе е лентата с бутони. Натиснете <b>B</b> – буквите ще станат удебелени.',s=>wAll(s.ed,'ЗАЯВЛЕНИЕ',isBold)),
+  TOOL('size','Сега ще увеличим буквите. Натиснете <b>Размер</b>.',s=>!!$('.pop')),
+  POPB('16','Това са размерите. По-голямо число – по-големи букви. Изберете <b>16</b>.',s=>wAll(s.ed,'ЗАЯВЛЕНИЕ',x=>Math.round(ptOf(x))===16)),
+ ],
+ word2:[
+  WCARET('Щракнете някъде в думата <b>ДОКЛАД</b>. Подравняването важи за целия ред.','ДОКЛАД'),
+  TOOL('center','Натиснете бутона <b>Центриране</b> (третият с чертите – чертите са в средата).',isAlign('ДОКЛАД','center')),
+  WSEL('Маркирайте двата реда <b>До Кмета</b> и <b>на община Рудозем</b>: натиснете преди „До“, задръжте левия бутон и плъзнете до края на „Рудозем“.','До Кмета','Рудозем'),
+  TOOL('right','Натиснете <b>Подравняване вдясно</b>.',isAlign('До Кмета','right')),
+ ],
+ word3:[
+  WSEL('Маркирайте трите реда от <b>Копие от лична карта</b> до <b>Медицинско свидетелство</b>: натиснете в началото, задръжте и плъзнете до края.','Копие','свидетелство'),
+  TOOL('ul','Натиснете <b>Водещи символи</b> (бутона с точките). Всеки ред ще получи точка.',s=>$$('ul li',s.ed).length>=3),
+ ],
+ word4:[
+  WCARET('Щракнете точно <b>пред числото 15</b> в първия ред.','Заповед 15','15'),
+  TAB('Вмъкване'),
+  TOOL('symbol','Натиснете <b>Символ</b>.',()=>!!$('.pop')),
+  POPB('№','Изберете знака <b>№</b>.',s=>wText(s.ed).includes('№')),
+  TAB('Оформление'),
+  TOOL('cols','Натиснете <b>Колони</b>.',()=>!!$('.pop')),
+  POPB('2','Изберете <b>Две</b>. Текстът ще се подреди в две колони, като във вестник.',s=>s.cols===2),
+ ],
+ word5:[
+  TOOL('find','Натиснете <b>Замести</b> (лупата). Ще се отвори малък прозорец.',()=>!!$('#ff')),
+  TYPE('В полето <b>Търси</b> напишете <b>2025</b>.','#ff',()=>($('#ff')||{}).value==='2025','2025'),
+  TYPE('В полето <b>Замести с</b> напишете <b>2026</b>.','#fr',()=>($('#fr')||{}).value==='2026','2026'),
+  C('Натиснете <b>Замести всички</b>. Word сменя навсякъде наведнъж.','#fa',s=>!wText(s.ed).includes('2025')),
+ ],
+ word6:[
+  TAB('Вмъкване'),
+  TOOL('hdr','Натиснете <b>Горен колонтитул</b>. Курсорът ще отиде най-горе на страницата.',s=>document.activeElement===s.hdr),
+  TYPE('Напишете <b>Курс АОД</b>. Този текст ще се вижда на всяка страница.','.hdr',s=>/Курс АОД/.test(s.hdr.innerText),'Курс АОД'),
+  TOOL('pnum','Натиснете <b>Номер на страница</b> – номерът отива в долния колонтитул.',s=>s.pnum),
+ ],
+ word7:[
+  C('Щракнете в най-горния празен ред на визитката.',()=>{const ed=$('.wed');return ed&&ed.firstElementChild},()=>{const ed=$('.wed');return anchorIn(ed&&ed.firstElementChild)},{act:()=>{const ed=$('.wed'),r=document.createRange();r.selectNodeContents(ed.firstElementChild);r.collapse(true);ed.focus();getSelection().removeAllRanges();getSelection().addRange(r)}}),
+  TAB('Вмъкване'),
+  TOOL('pic','Натиснете <b>Картини</b>.',()=>!!$('.pop')),
+  POPB('Лого','Изберете картината <b>Лого</b>.',s=>$$('img',s.ed).some(i=>i.alt==='Лого')),
+ ],
+ word8:[
+  C('Щракнете в празния ред под заглавието.',()=>{const ed=$('.wed');return ed&&ed.lastElementChild},()=>{const ed=$('.wed');return anchorIn(ed&&ed.lastElementChild)},{act:()=>{const ed=$('.wed'),r=document.createRange();r.selectNodeContents(ed.lastElementChild);r.collapse(true);ed.focus();getSelection().removeAllRanges();getSelection().addRange(r)}}),
+  TAB('Вмъкване'),
+  TOOL('table','Натиснете <b>Таблица</b>.',()=>!!$('#ti')),
+  C('Тук избирате колко колони и редове. Оставете 3 и 3 и натиснете <b>Вмъкни</b>.','#ti',s=>!!$('table',s.ed)),
+  C('Щракнете в първата клетка горе вляво.',()=>$('.wed td'),()=>anchorIn($('.wed td')),{act:()=>{const td=$('.wed td'),r=document.createRange();r.selectNodeContents(td);r.collapse(true);$('.wed').focus();getSelection().removeAllRanges();getSelection().addRange(r)}}),
+  TYPE('Напишете <b>№</b>. (Ако го няма на клавиатурата – Вмъкване → Символ.) С клавиша <b>Tab</b> се минава в следващата клетка.','.wed td',()=>($('.wed td')||{}).textContent==='№','№'),
+ ],
+ word9:[
+  WSEL('Маркирайте полето <b>[Име, презиме, фамилия]</b> заедно със скобите: натиснете преди „[“, задръжте и плъзнете до „]“.','[Име, презиме','фамилия]'),
+  C('Сега напишете <b>Елена Димова Стоянова</b>. Маркираният текст ще се замени с новия.',WB('е курсист'),s=>wText(s.ed).includes('Елена Димова Стоянова'),{act:()=>document.execCommand('insertText',false,'Елена Димова Стоянова')}),
+ ],
+ word10:[
+  TAB('Пощенски списъци','Горе натиснете раздела <b>Пощенски списъци</b>. Там са инструментите за сливане.'),
+  WCARET('Щракнете в края на реда <b>Уважаем(а)</b>.','Уважаем(а)'),
+  TOOL('field','Натиснете <b>Вмъкни поле</b>.',()=>!!$('.pop')),
+  POPB('Име','Изберете полето <b>Име</b>. На това място ще се появява името от списъка.',s=>$$('.wf',s.ed).some(f=>f.dataset.f==='Име')),
+  TOOL('prev','Натиснете <b>Преглед на резултатите</b> – вижте как изглежда писмото с истинско име.',s=>s.preview),
+  TOOL('fin','Натиснете <b>Завърши и слей</b>. Ще се направи по едно писмо за всеки човек.',s=>s.merged),
+ ],
+ word11:[
+  TYPE('Щракнете в полето <b>Адрес за доставка</b> и напишете <b>Община Рудозем</b>. За нов ред – <b>Enter</b>.','#to',()=>/Община Рудозем/i.test(($('#to')||{}).value||''),'Община Рудозем'),
+  C('Вижте – текстът се появи на плика долу вдясно. Натиснете <b>Добави към документа</b>.','#add',s=>s.added),
+ ],
+ word13:[
+  TAB('Файл','Горе вляво натиснете <b>Файл</b>.'),
+  TOOL('saveas','Натиснете <b>Запиши като</b>.',()=>!!$('.sdlg')),
+  C('Вляво изберете папката <b>Работен плот</b>.','.sdlg [data-f="Работен плот"]',()=>{const b=$('.sdlg [data-f="Работен плот"]');return !!b&&b.classList.contains('on')}),
+  TYPE('В полето <b>Име на файла</b> изтрийте старото име и напишете <b>Моят документ</b>.','#sn',()=>(($('#sn')||{}).value||'').trim()==='Моят документ','Моят документ'),
+  C('Натиснете <b>Запиши</b>.','#sok',s=>(s.saves||[]).length>0),
+ ],
+ word14:[
+  TAB('Файл','Горе вляво натиснете <b>Файл</b>.'),
+  TOOL('print','Натиснете <b>Печат</b>.',()=>!!$('.sdlg')),
+  TYPE('В полето <b>Копия</b> напишете <b>2</b>.','#pcp',()=>($('#pcp')||{}).value==='2','2'),
+  C('Натиснете <b>Печат</b>.','#pok',s=>!!s.printed),
+ ],
+ excel1:[
+  CELL('A5','Таблицата е от клетки. Колоните са с букви (A, B, C), редовете – с числа. Щракнете клетката <b>A5</b> – колона A, ред 5.'),
+  FX('Напишете <b>Тетрадка</b>. Текстът се появява и в лентата <b>fx</b> горе.','Тетрадка'),
+  OKB('A5','Тетрадка'),
+  CELL('B5'),FX('Напишете <b>30</b>.','30'),OKB('B5','30'),
+ ],
+ excel2:[
+  RANGE('A1','D1'),
+  TOOL('b','Натиснете <b>B</b> – заглавията ще станат удебелени.',s=>['A1','B1','C1','D1'].every(r=>s.cell(r).b)),
+  RANGE('C2','C5','Маркирайте цените: от <b>C2</b> до <b>C5</b>.'),
+  TOOL('fmt','Натиснете <b>Формат</b>.',()=>!!$('.pop')),
+  POPB('eur','Изберете <b>Валута (€)</b>.',s=>['C2','C3','C4','C5'].every(r=>s.cell(r).f==='eur')),
+ ],
+ excel3:[
+  CELL('D2'),
+  FX('Напишете формулата <b>=B2*C2</b>. Всяка формула започва със знака <b>=</b>. Знакът <b>*</b> е умножение.','=B2*C2'),
+  OKB('D2','=B2*C2'),
+  RANGE('D2','D5','Маркирайте от <b>D2</b> до <b>D5</b>.'),
+  TOOL('fill','Натиснете <b>Попълни</b>. Формулата се копира надолу и сама сменя редовете.',s=>norm(s.raw('D5'))==='=B5*C5'),
+ ],
+ excel4:[
+  CELL('B8','Щракнете клетката <b>B8</b> – до „Общо“.'),
+  TOOL('sum','Натиснете <b>Σ АвтоСума</b>. Excel сам събира числата над клетката.',s=>/SUM/i.test(s.raw('B8'))),
+  CELL('B9','Щракнете <b>B9</b> – до „Средно“.'),
+  FX('Напишете <b>=AVERAGE(B2:B7)</b>. B2:B7 означава „от B2 до B7“.','=AVERAGE(B2:B7)'),
+  OKB('B9','=AVERAGE(B2:B7)'),
+ ],
+ excel5:[
+  CELL('C2'),
+  FX('Напишете <b>=B2*$F$1</b>. Знакът <b>$</b> „заковава“ клетката F1 – тя няма да се мести при копиране.','=B2*$F$1'),
+  OKB('C2','=B2*$F$1'),
+  RANGE('C2','C5','Маркирайте от <b>C2</b> до <b>C5</b>.'),
+  TOOL('fill','Натиснете <b>Попълни</b>. Вижте: B се сменя, а $F$1 остава.',s=>norm(s.raw('C5'))==='=B5*$F$1'),
+ ],
+ excel6:[
+  CELL('A3','Щракнете някоя клетка в колона <b>Име</b>, например <b>A3</b>.'),
+  TAB('Данни'),
+  TOOL('az','Натиснете <b>А→Я</b>. Редовете ще се подредят по азбука.',s=>!!s.sorted),
+  TOOL('filter','Натиснете <b>Филтър</b>. В заглавията ще се появят малки бутони ▾.',s=>!!s.filter),
+  C('Натиснете бутона <b>▾</b> до „Населено място“.','.fb[data-fc="2"]',()=>!!$('#fok')),
+  C('Махнете отметката <b>(Избери всички)</b>.',()=>{const a=$('.pop #all');return a&&a.closest('label')},()=>{const a=$('.pop #all');return !!a&&!a.checked},{act:()=>{const a=$('.pop #all');a.checked=false;a.dispatchEvent(new Event('change',{bubbles:true}))}}),
+  C('Сложете отметка само на <b>Чепинци</b>.',()=>{const a=$('.pop input[value="Чепинци"]');return a&&a.closest('label')},()=>{const a=$('.pop input[value="Чепинци"]');return !!a&&a.checked},{act:()=>{$('.pop input[value="Чепинци"]').checked=true}}),
+  C('Натиснете <b>OK</b>. Останаха само хората от Чепинци – другите са скрити, не изтрити.','#fok',s=>!!(s.filter&&s.filter.crit[2])),
+ ],
+ excel7:[
+  RANGE('A1','B6','Маркирайте данните заедно със заглавията: от <b>A1</b> до <b>B6</b>.'),
+  TAB('Вмъкване'),
+  TOOL('chart','Натиснете <b>Диаграма</b>.',()=>!!$('.pop')),
+  POPB('bar','Изберете <b>Стълбовидна</b>. Диаграмата ще се появи под таблицата.',s=>!!s.chart),
+ ],
+ excel8:[
+  CELL('B3','Щракнете някоя клетка в таблицата, например <b>B3</b>.'),
+  TAB('Вмъкване'),
+  TOOL('pivot','Натиснете <b>Обобщена таблица</b>.',()=>!!$('#pok')),
+  SELV('В „Редове“ изберете <b>Град</b> – по него ще се групира.','#pr','Град'),
+  C('В „Стойности“ е <b>Сума</b>, а функцията е <b>Сума</b>. Натиснете <b>OK</b>.','#pok',s=>!!s.pivot),
+  C('Готово – по един ред за град. Натиснете <b>Обобщена диаграма</b>.','#pch',s=>s.pivotChart),
+ ],
+ excel9:[
+  TAB('Оформление на страницата'),
+  TOOL('orient','Натиснете <b>Ориентация</b>.',()=>!!$('.pop')),
+  POPB('landscape','Изберете <b>Албумна</b> – листът ще е легнал.',s=>s.orient==='landscape'),
+  TOOL('prev','Натиснете <b>Печат</b> – ще видите как ще изглежда листът.',s=>!!$('.xprev')),
+  C('Всичко е на една страница. Натиснете <b>Затвори</b>.','.xprev button',()=>!$('.xprev')),
+ ],
+ excel10:[
+  CELL('D2'),
+  FX('Напишете <b>=B2/C2</b>. Знакът <b>/</b> е деление.','=B2/C2'),
+  OKB('D2','=B2/C2'),
+  RANGE('D2','D6','Маркирайте от <b>D2</b> до <b>D6</b>.'),
+  TOOL('fill','Натиснете <b>Попълни</b>.',s=>norm(s.raw('D6'))==='=B6/C6'),
+  TOOL('fmt','Числата са като 0,9. Натиснете <b>Формат</b>.',()=>!!$('.pop')),
+  POPB('pct','Изберете <b>Процент</b> – 0,9 става 90%.',s=>s.cell('D2').f==='pct'),
+ ],
+ excel11:[
+  CELL('B9','Щракнете клетката <b>B9</b> – до „Брой курсисти“.'),
+  FX('Напишете <b>=COUNTA(A2:A8)</b>. COUNTA брои попълнените клетки.','=COUNTA(A2:A8)'),
+  OKB('B9','=COUNTA(A2:A8)'),
+ ],
+ ppt1:[
+  PF('.ti','Щракнете в полето <b>„Щракнете, за да добавите заглавие“</b>.','title'),
+  PTYPE('.ti','title','Напишете <b>Моята първа презентация</b>.','Моята първа презентация'),
+  PF('.su','Щракнете в долното поле – <b>подзаглавие</b>.','sub'),
+  PTYPE('.su','sub','Напишете вашето име, например <b>Мария Петрова</b>.','Мария Петрова'),
+ ],
+ ppt2:[
+  TOOL('new','Натиснете <b>Нов слайд</b>.',()=>!!$('.pop')),
+  POPB('content','Изберете <b>Заглавие и съдържание</b>.',s=>s.slides.length>=2),
+  PF('.ti','Щракнете в полето за заглавие.','title'),
+  PTYPE('.ti','title','Напишете <b>Нашите услуги</b>.','Нашите услуги'),
+  PF('.bo','Щракнете в голямото поле отдолу.','body'),
+  PTYPE('.bo','body','Напишете <b>Ксерокопиране</b>. С <b>Enter</b> се добавя нов ред с точка.','Ксерокопиране'),
+ ],
+ ppt3:[
+  THUMB(1,'Вляво са слайдовете. Щракнете <b>втория</b> слайд.'),
+  C('Под слайда е полето за <b>бележки</b>. Щракнете в него.','.pnotes',()=>document.activeElement===$('.pnotes'),{act:()=>$('.pnotes').focus()}),
+  TYPE('Напишете <b>Да кажа за цените</b>. Публиката не вижда бележките.','.pnotes',s=>/цените/.test(s.slides[1].notes),'Да кажа за цените'),
+ ],
+ ppt4:[
+  TAB('Дизайн'),
+  TOOL('th-ion','Изберете темата <b>Йон</b>. Всички слайдове сменят цветовете си.',s=>s.theme==='ion'),
+  TAB('Начало'),
+  C('Маркирайте името в подзаглавието: натиснете преди <b>Мария</b>, задръжте и плъзнете до края на реда.','.stage .su',()=>/Мария/.test(getSelection().toString()),{act:()=>selText($('.stage .su'),'Мария','администратор')}),
+  TOOL('i','Натиснете <b>I</b> – текстът ще стане наклонен (курсив).',s=>/<i>|italic/i.test(s.slides[0].sub)),
+ ],
+ ppt5:[
+  THUMB(2,'Щракнете <b>третия</b> слайд вляво.'),
+  TAB('Вмъкване'),
+  TOOL('shape','Натиснете <b>Фигури</b>.',()=>!!$('.pop')),
+  POPB('star','Изберете <b>Звезда</b>.',s=>s.slides[2].shapes.some(x=>x.type==='star')),
+  TAB('Начало'),
+  TOOL('fill','Звездата е избрана. Натиснете <b>Запълване</b>.',()=>!!$('.pop')),
+  POPB('#ffc000','Изберете <b>жълто</b>.',s=>s.slides[2].shapes.some(x=>x.type==='star'&&x.fill==='#ffc000')),
+ ],
+ ppt6:[
+  TAB('Преходи'),
+  TOOL('tr-fade','Изберете <b>Избледняване</b>. Вижте как се сменя слайдът.',s=>s.slides[s.cur].trans==='fade'),
+  TOOL('trall','Натиснете <b>Приложи за всички</b>.',s=>s.slides.every(x=>x.trans==='fade')),
+ ],
+ ppt7:[
+  THUMB(1,'Щракнете <b>втория</b> слайд вляво.'),
+  PF('.bo','Щракнете в текста със списъка – около него ще се появи рамка. Така избирате обекта.','body'),
+  TAB('Анимации'),
+  TOOL('an-fly','Изберете <b>Влитане</b>. При прожекция текстът ще влети отдолу.',s=>s.slides[1].anim.body==='fly'),
+ ],
+ ppt8:[
+  TAB('Прожекция'),
+  TOOL('start','Натиснете <b>От началото</b>. Презентацията ще се покаже на цял екран.',s=>s.showStarted),
+  C('Щраквайте с мишката, за да вървите напред – докато стигнете черния екран <b>„Край на прожекцията“</b>.','.pshow',s=>s.showDone,{noScroll:true,act:async s=>{for(let i=0;i<12&&!s.showDone;i++){tap($('.pshow .hold'));await sleep(40)}}}),
+  C('Щракнете още веднъж, за да излезете.','.pshow',()=>!$('.pshow'),{noScroll:true,act:()=>tap($('.pshow .hold'))}),
+ ],
+ ppt9:[
+  THUMB(2,'Щракнете слайда <b>Чернова</b> вляво (третия).'),
+  TOOL('del','Натиснете <b>Изтрий</b>.',s=>!s.slides.some(x=>pTxt(x.title)==='Чернова')),
+  THUMB(2,'Щракнете слайда <b>Нашите услуги</b> (сега е трети).'),
+  TOOL('up','Натиснете <b>↑</b> – слайдът ще се премести едно място нагоре.',s=>pTxt(s.slides[1].title)==='Нашите услуги'),
+ ],
+ ppt10:[
+  TAB('Файл','Горе вляво натиснете <b>Файл</b>.'),
+  TOOL('saveas','Натиснете <b>Запиши като</b>.',()=>!!$('.sdlg')),
+  SELV('В „Запиши като тип“ изберете <b>PDF</b>.','#stp','pdf'),
+  C('Натиснете <b>Запиши</b>.','#sok',s=>(s.saves||[]).some(x=>x.type==='pdf')),
+ ],
+ net1:[
+  C('Това е търсачка. Щракнете в полето за търсене.','.bw .srch input',()=>document.activeElement===$('.bw .srch input'),{act:()=>$('.bw .srch input').focus()}),
+  TYPE('Напишете ключови думи: <b>община примерово работно време</b>.','.bw .srch input',()=>/примерово/i.test(($('.bw .srch input')||{}).value||''),'община примерово работно време'),
+  C('Натиснете <b>Търси</b>.','.bw .srch button',s=>s.queries.length>0),
+  C('Най-горе е <b>Реклама</b> – не е официален сайт. Натиснете заглавието на <b>официалния сайт на общината</b>.',()=>$$('.res a').find(a=>/Център за административно/.test(a.textContent)),s=>s.opened.includes('off')),
+ ],
+ net2:[
+  C('Това е формуляр. Натиснете <b>Подай заявлението</b>, без да попълвате – вижте какво става.','.frm .fbtn',()=>$$('.frm .err').length>0),
+  TYPE('Червените полета са грешки. Щракнете в първото поле и напишете <b>Иван Петров Иванов</b>.','[name=name]',()=>(($('[name=name]')||{}).value||'').trim().split(/\s+/).length>=3,'Иван Петров Иванов'),
+  TYPE('В полето <b>ЕГН</b> напишете <b>8001011234</b>.','[name=egn]',()=>($('[name=egn]')||{}).value==='8001011234','8001011234'),
+ ],
+ net3:[
+  TYPE('Щракнете в полето <b>Име на получателя</b> и напишете <b>ЕнергоПример АД</b>.','[name=to]',()=>/енергопример/i.test(($('[name=to]')||{}).value||''),'ЕнергоПример АД'),
+  TYPE('В <b>IBAN</b> напишете <b>BG80 BNBG 9661 1020 3456 78</b>. Внимавайте за всяка буква и цифра.','[name=iban]',()=>(($('[name=iban]')||{}).value||'').replace(/\s/g,'').toUpperCase()==='BG80BNBG96611020345678','BG80 BNBG 9661 1020 3456 78'),
+  TYPE('В <b>Сума</b> напишете <b>64,30</b> – със запетая.','[name=sum]',()=>near(xnum((($('[name=sum]')||{}).value||'')),64.3),'64,30'),
+  TYPE('В <b>Основание</b> напишете <b>Ток ноември 2026</b>.','[name=why]',()=>/ток/i.test(($('[name=why]')||{}).value||''),'Ток ноември 2026'),
+  C('Натиснете <b>Продължи</b>.','.frm .fbtn',()=>!!$('[name=c]')),
+  TYPE('Банката изпрати <b>SMS с код</b> (горе вдясно). Напишете кода в полето.','[name=c]',()=>(($('[name=c]')||{}).value||'').length===6,()=>((($('.sms')||{}).textContent||'').match(/\d{6}/)||[''])[0]),
+  C('Проверете данните и натиснете <b>Потвърди превода</b>.','.frm .fbtn',s=>!!s.done),
+ ],
+ net4:[
+  C('Това е пощата. Щракнете писмото <b>Задание за утре</b>, за да го прочетете.',()=>$$('.mail .it').find(i=>/Задание/.test(i.textContent)),s=>s.open===1),
+  C('Натиснете <b>↩ Отговор</b>.','[data-a=rep]',s=>!!s.compose),
+  C('Адресът и темата са попълнени. Отворете <b>📎 Прикачи файл…</b> и изберете <b>Заявление.docx</b>.','#addatt',s=>!!s.compose&&s.compose.att.includes('Заявление.docx'),{act:()=>{const e=$('#addatt');e.value='Заявление.docx';e.dispatchEvent(new Event('change',{bubbles:true}))}}),
+  C('Натиснете <b>Изпрати</b>.','.mail form .fbtn',s=>s.sent.some(m=>m.reply===1)),
+ ],
+ net5:[
+  TYPE('Напишете кода от поканата: <b>aod-ikt-2026</b>.','#mc',()=>($('#mc')||{}).value==='aod-ikt-2026','aod-ikt-2026'),
+  TYPE('Напишете вашето <b>име и фамилия</b>.','#mn',()=>(($('#mn')||{}).value||'').trim().split(/\s+/).length>=2,'Мария Петрова'),
+  C('Натиснете <b>Микрофон</b>, за да го изключите. Влиза се с изключен микрофон.','#tm',s=>!s.mic),
+  C('Натиснете <b>Присъедини се</b>.','#jn',s=>s.joined),
+  C('Вие сте в срещата. Натиснете <b>✋ Вдигни ръка</b> – така искате думата.','[data-a=hand]',s=>s.everHand),
+  C('Натиснете <b>Напусни</b>, за да излезете.','[data-a=leave]',s=>s.left),
+ ],
+ net6:[
+  C('Щракнете файла <b>График на курса.xlsx</b>.',()=>$$('.cl .row').find(r=>/График/.test(r.textContent)),()=>{const r=$$('.cl .row').find(r=>/График/.test(r.textContent));return !!r&&r.classList.contains('sel')}),
+  C('Натиснете <b>Сподели</b>.','#shb',()=>!!$('#se')),
+  TYPE('Напишете имейла <b>maria.petrova@example.com</b>.','#se',()=>($('#se')||{}).value==='maria.petrova@example.com','maria.petrova@example.com'),
+  C('Правото е <b>Може да преглежда</b>. Натиснете <b>Изпрати</b>.','#sok',s=>!!s.shares['График на курса.xlsx']),
+ ],
+ net7:[
+  C('Това е онлайн магазин. При <b>Хартия А4</b> натиснете <b>Добави в количката</b>.','[data-add=paper]',s=>s.cart.paper>=1),
+  C('Горе натиснете <b>🛒 Количка</b>.','#cart',()=>!!$('#co')||/Количка/.test(($('.bw .page h3')||{}).textContent||'')),
+  C('Тук се вижда какво сте избрали и сумата. С <b>+</b> увеличете хартията на <b>2</b>.','[data-p=paper]',s=>s.cart.paper===2),
+  C('Натиснете <b>Към поръчката</b>.','#co',()=>!!$('[name=town]')),
+ ],
+ biz1:[
+  C('Това е програма за клиенти. Натиснете <b>+ Нов клиент</b>.','#nw',()=>!!$('[name=eik]')),
+  TYPE('Напишете <b>ЕИК</b>: <b>205551234</b> (9 цифри).','[name=eik]',()=>($('[name=eik]')||{}).value==='205551234','205551234'),
+  TYPE('Напишете името на фирмата: <b>Мегатекс ООД</b>.','[name=firm]',()=>/мегатекс/i.test(($('[name=firm]')||{}).value||''),'Мегатекс ООД'),
+  SELV('Изберете града <b>Рудозем</b> от списъка.','[name=city]','Рудозем'),
+  C('Натиснете <b>Запиши</b>.','.frm .fbtn',s=>s.rows.some(r=>r.eik==='205551234')),
+ ],
+ biz2:[
+  C('Това е справка. Задайте <b>От</b>: 01.11.2026 – щракнете в полето и изберете датата.','#f',()=>($('#f')||{}).value==='2026-11-01',{act:()=>setVal($('#f'),'2026-11-01')}),
+  C('Задайте <b>До</b>: 30.11.2026.','#t',()=>($('#t')||{}).value==='2026-11-30',{act:()=>setVal($('#t'),'2026-11-30')}),
+  SELV('Изберете град <b>Рудозем</b>.','#c','Рудозем'),
+  C('Натиснете <b>Изведи справка</b>. Долу ще видите броя и сумата.','#go',s=>!!s.ran),
+ ],
+ biz3:[
+  C('Натиснете <b>+ Регистрирай входящ документ</b>.','#nw',()=>!!$('[name=kind]')),
+  SELV('Вижте първия документ на бюрото. Във <b>Вид документ</b> изберете <b>Заявление</b>.','[name=kind]','Заявление'),
+  TYPE('В <b>Подател</b> напишете <b>Мария Иванова Петрова</b>.','[name=from]',()=>/петрова/i.test(($('[name=from]')||{}).value||''),'Мария Иванова Петрова'),
+  TYPE('В <b>Относно</b> напишете накратко: <b>Издаване на служебна бележка</b>.','[name=about]',()=>/бележка/i.test(($('[name=about]')||{}).value||''),'Издаване на служебна бележка'),
+  TYPE('<b>Брой листа</b>: <b>1</b>.','[name=pages]',()=>($('[name=pages]')||{}).value==='1','1'),
+  SELV('<b>Насочи към</b>: заявленията на курсисти отиват в <b>Обучения</b>.','[name=to]','Обучения'),
+  C('Натиснете <b>Регистрирай</b>. Документът получава номер.','.frm .fbtn',s=>s.rows.length>2),
+ ],
+ biz4:[
+  C('Натиснете <b>+ Регистрирай изходящ документ</b>.','#nw',()=>!!$('[name=kind]')),
+  SELV('Вижте първия документ. Във <b>Вид документ</b> изберете <b>Служебна бележка</b>.','[name=kind]','Служебна бележка'),
+  TYPE('В <b>Получател</b> напишете <b>Мария Иванова Петрова</b>.','[name=to]',()=>/петрова/i.test(($('[name=to]')||{}).value||''),'Мария Иванова Петрова'),
+  TYPE('В <b>Относно</b>: <b>Удостоверява, че е курсист</b>.','[name=about]',()=>/курсист/i.test(($('[name=about]')||{}).value||''),'Удостоверява, че е курсист'),
+  TYPE('<b>Брой листа</b>: <b>1</b>.','[name=pages]',()=>($('[name=pages]')||{}).value==='1','1'),
+  SELV('<b>Изготвил</b>: <b>Георги Илиев</b>.','[name=by]','Георги Илиев'),
+  C('Натиснете <b>Регистрирай</b>.','.frm .fbtn',s=>s.rows.length>1),
+ ],
+};
+['ikt1','ikt2','ikt3','ikt4','ikt5'].forEach(id=>TOURS[id]=[QUIZ[0]]);
+const LEARN={
+ base2:['как се пише с клавиатурата','как се пише <b>главна буква</b>','<b>нов ред</b> и <b>изтриване</b>'],base3:['какво е <b>превъртане</b>','как се превърта с <b>колелцето</b>'],
+ win1:['работен плот и лента на задачите','менюто <b>„Старт“</b>','как се пуска и затваря програма'],win2:['как се <b>скрива</b> и връща прозорец','как става <b>на цял екран</b>','как се <b>затваря</b>'],
+ win3:['как се отваря <b>File Explorer</b>','как се влиза в папка','как се връщате назад'],win4:['как се прави <b>нова папка</b>'],win5:['как се <b>преименува</b> файл'],win6:['как се <b>премества</b> файл в друга папка'],
+ win7:['как се <b>изтрива</b> файл','как се <b>връща</b> от Кошчето'],win8:['как се прави <b>ZIP архив</b>','как се копира в <b>облака</b>'],win9:['как се <b>търси</b> файл'],win10:['как се <b>изключва</b> и <b>рестартира</b> компютърът'],
+ word12:['как се пише в Word','<b>главни букви</b> и <b>нов ред</b>','скритите знаци <b>¶</b>'],word1:['как се <b>маркира</b> дума','<b>удебелен</b> текст','<b>размер</b> на буквите'],word2:['подравняване: <b>център</b> и <b>вдясно</b>'],word3:['<b>списък с точки</b>'],
+ word4:['<b>символи</b> като №','текст в <b>две колони</b>'],word5:['<b>търсене и заместване</b>'],word6:['<b>колонтитул</b> и <b>номер на страница</b>'],word7:['<b>вмъкване на картина</b>'],word8:['<b>таблица</b> в Word'],
+ word9:['как се <b>попълва</b> шаблон'],word10:['<b>сливане</b> – много писма наведнъж'],word11:['<b>надписване на плик</b>'],word13:['<b>запазване</b> на документ'],word14:['<b>печат</b> на документ'],
+ excel1:['какво е <b>клетка</b>','как се <b>пише</b> в клетка'],excel2:['как се <b>маркира</b> област','<b>удебеляване</b> и <b>формат валута</b>'],excel3:['първа <b>формула</b>','<b>копиране</b> на формула надолу'],excel4:['<b>АвтоСума</b>','функцията <b>AVERAGE</b>'],
+ excel5:['<b>абсолютен адрес</b> със знака $'],excel6:['<b>сортиране</b> по азбука','<b>филтър</b>'],excel7:['<b>диаграма</b>'],excel8:['<b>обобщена таблица</b>'],excel9:['<b>ориентация</b> и <b>преглед</b> преди печат'],excel10:['<b>проценти</b>'],excel11:['<b>броене</b> с COUNTA'],
+ ppt1:['как се пише <b>заглавие</b>'],ppt2:['<b>нов слайд</b>','текст с <b>точки</b>'],ppt3:['<b>бележки</b> към слайд'],ppt4:['<b>тема</b> на дизайна','<b>курсив</b>'],ppt5:['<b>фигура</b> и <b>цвят</b>'],ppt6:['<b>преход</b> между слайдовете'],ppt7:['<b>анимация</b>'],ppt8:['<b>прожекция</b>'],ppt9:['<b>изтриване</b> и <b>местене</b> на слайд'],ppt10:['<b>запазване като PDF</b>'],
+ net1:['<b>търсене</b> в интернет','как се познава <b>официален сайт</b>'],net2:['<b>електронен формуляр</b>'],net3:['<b>банков превод</b> онлайн'],net4:['<b>отговор</b> с прикачен файл'],net5:['<b>онлайн среща</b>'],net6:['<b>споделяне</b> от облака'],net7:['<b>онлайн пазаруване</b>'],
+ biz1:['<b>въвеждане</b> на запис'],biz2:['<b>справка</b> по период и град'],biz3:['<b>регистриране</b> на входящ документ'],biz4:['<b>регистриране</b> на изходящ документ'],
+ ikt1:['как се отговаря на тест'],ikt2:['как се отговаря на тест'],ikt3:['как се отговаря на тест'],ikt4:['как се отговаря на тест'],ikt5:['как се отговаря на тест'],
+};
+MODS.forEach(m=>m.lessons.forEach(l=>{if(TOURS[l.id]){l.tour=TOURS[l.id];l.learn=l.learn||LEARN[l.id]}}));
 
 route();
 registerSW();
